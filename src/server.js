@@ -5,6 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { openStore } from './store.js'
 import { draftService } from './draft.js'
 const assets = {
+  '/studies': ['../web/studies.html', 'text/html'],
+  '/studies.js': ['../web/studies.js', 'text/javascript'],
+  '/studies.css': ['../web/studies.css', 'text/css'],
   '/': ['../web/studio.html', 'text/html'],
   '/studio': ['../web/studio.html', 'text/html'],
   '/research.js': ['../web/research.js', 'text/javascript'],
@@ -44,6 +47,7 @@ export function server(db, drafts = draftService()) {
           res.end(data)
           return
         }
+        if (req.url === '/api/studio/events') return send(200, db.getStudio().events())
         if (req.url === '/api/studio') {
           const studio = db.getStudio()
           studio.sync()
@@ -67,6 +71,7 @@ export function server(db, drafts = draftService()) {
           '/api/studio/draft',
           '/api/studio/material',
           '/api/studio/interview',
+          '/api/studio/study',
           '/api/studio/recall',
         ].includes(req.url)
       ) {
@@ -89,6 +94,8 @@ export function server(db, drafts = draftService()) {
           return send(400, { error: '请提交合法的 JSON' })
         }
         if (req.url === '/api/studio/material') return send(200, await reviewMaterial(data, drafts))
+        if (req.url === '/api/studio/study')
+          return send(200, await db.getStudio().study(data, drafts))
         if (req.url === '/api/studio/interview')
           return send(200, await db.getStudio().interview(data, drafts))
         if (req.url === '/api/studio/recall') return send(200, db.getStudio().recallAt(data))

@@ -205,12 +205,12 @@ function memoryList(readOnly) {
        const css = { 事实: 'blue', 经历: 'green', 观点: 'amber' }[m.category]
        const strength = m.half ? Math.round(m.strength * 100) : 100
        return `<article class="memo ${m.remembered ? '' : 'faded'}">
- <div class="row"><div class="meta"><b>D${m.last}</b>${info(m.category, css)}<small>${html(m.basis)} · ${html(m.source)}${m.number ? ' · L' + m.number : ''}</small></div>
- <div class="meter">${m.half ? `<progress max="100" value="${strength}" aria-label="记忆强度"></progress>${m.remembered ? strength + '%' : '已淡忘'}` : icon('pin', 14) + '常驻'}</div></div>
+ <div class="row"><div class="meta"><b>D${m.last}</b>${info(m.category, css)}${m.cue ? info(m.cue) : ''}<small>${html(m.basis)} · ${html(m.source)}${m.number ? ' · L' + m.number : ''}</small></div>
+ <div class="meter">${m.retired ? '已被更新' : m.half ? `<progress max="100" value="${strength}" aria-label="记忆强度"></progress>${m.remembered ? strength + '%' : '已淡忘'}` : icon('pin', 14) + '常驻'}</div></div>
  <p>${html(m.text)}</p>
  <details><summary>${html(m.via)} · 接触 ${m.touches.length} 次</summary>
  <small>接触于 ${m.touches.map((t) => 'D' + t).join('、')}　${m.half ? '半衰期 ' + m.half + ' 天' : '固定事实'}　影响 ${['强负向', '负向', '中性', '正向', '强正向'][m.impact + 2]}</small>
- <div class="buttons">${!readOnly && m.half && m.last !== detail.asOf ? btn('refresh', '再次接触', 'reload', 'compact', m.id) : ''}
+ <div class="buttons">${!readOnly && !m.retired && m.half && m.last !== detail.asOf ? btn('refresh', '再次接触', 'reload', 'compact', m.id) : ''}
  ${(!readOnly || detail.archived) && !m.number ? btn('revoke', '撤回来源', '', 'bare danger compact', m.id) : ''}</div>
  </details></article>`
      })
@@ -238,6 +238,36 @@ function profileView() {
    .map(([k, val]) => `<dt>${k}</dt><dd>${html(val || '未知')}</dd>`)
    .join('')}</dl>
  <p class="hint">${d.evidence ? escSource(d.evidence) : '档案字段均为研究假设。以下保留每次提交的原始版本，观察记录请单独写入记忆。'}</p>
+ ${
+   d.evidence
+     ? `<section class="origins"><div class="row"><h3>材料记录 · ${d.materials.length} 份</h3>${!d.archived && d.asOf === db.day ? btn('append', '追加材料', 'plus', 'light compact') : ''}</div>
+ ${d.materials
+   .map(
+     (
+       f,
+       i,
+     ) => `<details><summary>v${f.version}　${html(f.source)} · ${f.date} · ${Object.keys(f.numbers).length} 条记忆</summary>
+ ${Object.entries(f.decisions || {})
+   .map(
+     ([k, ch]) =>
+       `<p>${{ context: '场景', role: '岗位', goal: '目标', concern: '顾虑' }[k]} · ${ch === 'keep' ? '沿用原值' : '采用新材料'}</p>`,
+   )
+   .join('')}
+ ${(f.archived || []).map((a) => `<p>仅备查 · L${a.number}　${html(a.text)}</p>`).join('')}
+ ${i && v.version === f.version && d.asOf === db.day && !d.archived ? btn('undo', '撤回这次追加', 'trash', 'bare danger compact') : ''}</details>`,
+   )
+   .join('')}
+ <h3>决策风格与行为偏好</h3>${
+   d.memories
+     .filter((m) => m.cue && m.remembered)
+     .map(
+       (m) =>
+         `<p>${info(m.cue)}　${html(m.text)} <small>${html(m.source)} · L${m.number}</small></p>`,
+     )
+     .join('') || '<small>尚无可回忆的线索。复核时可为原句添加标注。</small>'
+ }</section>`
+     : ''
+ }
  <details><summary>各字段依据</summary><dl>${Object.entries({
    name: '化名',
    role: '岗位',
@@ -505,7 +535,7 @@ function more() {
   dialog(
     '管理角色',
     `<p>${html(d.versions[0].profile.name)} · 第 ${d.asOf} 天</p>
- <div class="menu">${d.evidence ? btn('withdraw', '撤回建档材料与衍生角色', 'trash', 'danger') : btn('copy', '复制档案，不带记忆', 'copy')}${btn('export', '导出角色与历史 JSON', 'save')}
+ <div class="menu">${d.evidence && !d.archived ? btn('append', '追加材料', 'plus') : ''}${d.evidence ? btn('withdraw', '撤回建档材料与衍生角色', 'trash', 'danger') : btn('copy', '复制档案，不带记忆', 'copy')}${btn('export', '导出角色与历史 JSON', 'save')}
  ${d.archived ? btn('remove', '永久删除角色', 'trash', 'danger') : btn('archive', '归档并暂停演进', 'archive')}</div>`,
   )
 }
@@ -563,10 +593,22 @@ function act(action, key) {
       return profileForm(false, '仅复制档案属性。新角色拥有独立 ID 和空白记忆。')
     case 'interview':
       return research('interview')
+    case 'append':
+      modal.close()
+      return research('append')
+    case 'undo':
+      return dialog(
+        '撤回最后一次追加',
+        `<p>将移除 ${html(detail.materials.at(-1).source)}，回退对应档案版本、重算记忆并清除该角色全部访谈和项目中的回答。导出副本需另行处理。</p>${field('输入追加的来源编号', 'confirm', '', 48)}`,
+        '确认撤回',
+        (v) => change('undo', { id, confirm: v.confirm }, '已回退档案并重算记忆', resetView),
+        '',
+        true,
+      )
     case 'withdraw':
       return dialog(
         '撤回建档材料',
-        `<p>将永久删除来源“${html(detail.evidence.source)}”及其衍生角色、全部记忆、快照和访谈。无法恢复，外部导出和备份需另行处理。</p>${field('请输入来源编号确认', 'source', '', 48)}`,
+        `<p>将永久删除来源“${html(detail.evidence.source)}”及其衍生角色、全部追加材料、记忆、快照和访谈（含研究项目内的回答）。无法恢复，外部导出和备份需另行处理。</p>${field('请输入来源编号确认', 'source', '', 48)}`,
         '确认撤回',
         (v) => change('withdraw', { id, confirm: v.source }, '已撤回来源并删除关联角色', resetView),
         '',

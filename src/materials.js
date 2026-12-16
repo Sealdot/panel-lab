@@ -79,7 +79,7 @@ function prepare(input) {
   requireValue(input.authorized === true, '请先确认材料授权与脱敏')
   const mode = pick(input.mode, ['local', 'model'])
   const source = safeExcerpt(line(input.source, 48))
-  requireValue(!/^(示例|模拟|假设|synthetic:)/i.test(source), '请使用匿名来源编号')
+  requireValue(!/^(示例|模拟|假设|事件 · |synthetic:)/i.test(source), '请使用匿名来源编号')
   const date = line(input.date, 10)
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
     .toISOString()
@@ -229,7 +229,7 @@ export function approvedMaterial(body) {
   )
   const numbers = new Set()
   const rows = selected.map((approval) => {
-    record(approval, ['number', 'category', 'impact'])
+    record(approval, ['number', 'category', 'impact', 'cue'])
     const e = draft.entries.find((e) => e.number === approval.number)
     requireValue(e && !numbers.has(e.number), '保留的原文无效或重复')
     numbers.add(e.number)
@@ -237,6 +237,7 @@ export function approvedMaterial(body) {
       number: e.number,
       text: e.text,
       category: pick(approval.category, categories),
+      cue: pick(approval.cue ?? '', ['', '决策风格', '行为偏好']),
       impact: between(approval.impact, -2, 2),
     }
   })

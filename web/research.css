@@ -505,3 +505,23 @@ dialog.research.wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.resolve label {
+  padding: 8px 10px;
+  background: #fff4de;
+  color: #805624;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.resolve label select {
+  width: 100%;
+}
+.excerpt .pair {
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 6px;
+}
+@media (max-width: 540px) {
+  .excerpt .pair {
+    margin-left: 0;
+  }
+}

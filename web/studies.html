@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>研究项目 · Panel Lab</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/studies.css" />
+    <script type="module" src="/studies.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="/"
+          ><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#12695b" />
+            <path d="M9 26V10h9a6 6 0 0 1 0 12h-3" stroke="white" stroke-width="3" fill="none" />
+            <circle cx="25" cy="25" r="3.3" fill="#c3ef94" /></svg
+          >Panel Lab</a
+        >
+        <nav>
+          <a href="/" data-icon="studio">Persona Studio</a
+          ><a href="/studies" aria-current="page" data-icon="msg">研究项目</a
+          ><a href="/lab" data-icon="lab">传播实验室</a>
+        </nav>
+        <small id="local">本地工作区</small>
+      </div>
+    </header>
+    <main class="wrap study">
+      <section class="heading">
+        <div>
+          <h1>研究项目</h1>
+          <p id="summary">正在读取本地档案…</p>
+        </div>
+        <div class="actions">
+          <button data-action="events">世界事件</button
+          ><button data-action="new" class="primary">＋ 新建研究</button>
+        </div>
+      </section>
+      <div class="workspace">
+        <aside id="projects" class="panel"></aside>
+        <section id="content"></section>
+      </div>
+      <dialog id="confirm"></dialog>
+      <div id="status" role="alert" hidden></div>
+    </main>
+  </body>
+</html>

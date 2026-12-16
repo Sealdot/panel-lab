@@ -1,4 +1,6 @@
-import { approvedMaterial } from './materials.js'
+import { events } from './events.js'
+import { studies } from './studies.js'
+import { sources } from './sources.js'
 import { interviews } from './interview.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -51,6 +53,8 @@ CREATE TABLE IF NOT EXISTS persona_days(
 const keys = {
   create: ['profile', 'method', 'source'],
   import: ['review'],
+  append: ['id', 'review', 'samePerson', 'decisions'],
+  undo: ['id', 'confirm'],
   withdraw: ['id', 'confirm'],
   edit: ['id', 'profile', 'source'],
   archive: ['id'],
@@ -61,6 +65,8 @@ const keys = {
   revoke: ['id', 'memoryId'],
   advance: ['days'],
   automatic: ['enabled'],
+  publish: ['event'],
+  unpublish: ['id', 'confirm'],
 }
 export const utcDay = () => Math.floor(Date.now() / 86400000)
 export function openStudio(db, { today = utcDay, seed = true } = {}) {
@@ -155,6 +161,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
   function snapshot(id, day, { deliver = true } = {}) {
     const [v] = versions(id, day)
     const all = memories(id, day)
+    files.apply(id, day, all)
     if (deliver) {
       for (const m of all) {
         if (!m.touches.length && available(v.profile, m, day)) {
@@ -244,6 +251,8 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
   }
   // The demo is installed once, only on first access to the Studio.
   db.exec(schema)
+  const files = sources(db, { query, get, exec, create, versions, add, writeVersion, snapshot })
+  const world = events(db, { get, query, exec, person, memories, add, snapshot, clock })
   if (!clock())
     atomic(() => {
       if (clock()) return
@@ -285,10 +294,6 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       .sort((a, b) => (a.demo && b.demo ? a.profile.avatar - b.profile.avatar : 0))
     return { day, revision, auto: Boolean(auto), people }
   }
-  function sourceFor(id) {
-    const source = get('SELECT data FROM persona_sources WHERE person=?', id)
-    return source ? JSON.parse(source.data) : null
-  }
   function detail(id, through) {
     const p = person(id)
     const { day, revision } = clock()
@@ -302,20 +307,22 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
     requireValue(history.at(-1)?.day === until, '该日期角色未参与演进', 404)
     const v = versions(id, until),
       all = memories(id, until)
-    const evidence = sourceFor(id)
-    if (evidence)
-      for (const m of all) {
-        const number = evidence.numbers[m.id]
-        if (number) m.number = number
-      }
+    const materials = files.apply(id, until, all)
+    const evidence = materials[0] ?? null
     const state = project(v[0].profile, all, until)
     // An unrelated edit must not change a field's provenance.
     const origins = {}
     for (const key of Object.keys(v[0].profile)) {
       let index = 0
-      while (v[index + 1] && v[index + 1].profile[key] === v[0].profile[key]) index++
+      while (
+        !materials.some((f) => f.version === v[index].version && f.citations[key]) &&
+        v[index + 1] &&
+        v[index + 1].profile[key] === v[0].profile[key]
+      )
+        index++
       const { day, version, method, source } = v[index]
-      const citation = version === 1 ? evidence?.citations[key] : null
+      const file = materials.find((f) => f.version === version)
+      const citation = file?.citations[key]
       origins[key] = {
         day,
         version,
@@ -336,6 +343,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       versions: v,
       origins,
       evidence,
+      materials,
       pending,
       ...state,
     }
@@ -352,44 +360,16 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
     return atomic(() => {
       const { day } = checkRevision(revision)
       exec('UPDATE studio_clock SET revision=revision+1 WHERE id=1')
+      if (op === 'publish') return world.publish(body.event, day)
+      if (op === 'unpublish') return world.withdraw(id, body.confirm)
       if (op === 'automatic') {
         requireValue(typeof body.enabled === 'boolean', '请确定是否启用')
         exec('UPDATE studio_clock SET auto=?,anchor=? WHERE id=1', Number(body.enabled), today())
         return {}
       }
-      if (op === 'import') {
-        const { hash, rows, ...meta } = approvedMaterial(body.review)
-        const { source, demo } = meta
-        requireValue(
-          !get('SELECT 1 FROM persona_sources WHERE source=? OR digest=?', source, hash),
-          '来源编号或同一组摘录已导入，请先核对原角色',
-          409,
-        )
-        const newId = create({ profile: body.review.profile, material: true, source }, day)
-        const numbers = {}
-        for (const r of rows) {
-          const memoryId = add(newId, day, {
-            source,
-            text: r.text,
-            category: r.category,
-            impact: r.impact,
-            via: '直接记录',
-            delay: 0,
-            half: r.category === '事实' ? 0 : 7,
-            basis: demo ? '模拟' : '观察',
-          })
-          numbers[memoryId] = r.number
-        }
-        exec(
-          'INSERT INTO persona_sources VALUES(?,?,?,?)',
-          newId,
-          source,
-          hash,
-          JSON.stringify({ ...meta, numbers, approvedAt: new Date().toISOString() }),
-        )
-        snapshot(newId, day)
-        return { id: newId }
-      }
+      if (op === 'import') return files.ingest(body, day)
+      if (op === 'append') return files.ingest(body, day, detail(id))
+      if (op === 'undo') return files.undo(id, day, body.confirm)
       if (op === 'create') {
         const newId = create(body, day)
         snapshot(newId, day)
@@ -397,7 +377,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       }
       const p = person(id)
       if (op === 'withdraw') {
-        const evidence = sourceFor(id)
+        const evidence = files.list(id, day)[0]
         requireValue(evidence && body.confirm === evidence.source, '请确认撤回此材料及其衍生角色')
         exec('DELETE FROM personas WHERE id=?', id)
         return {}
@@ -413,7 +393,10 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
         const all = memories(id, day)
         const m = all.find((m) => m.id === body.memoryId)
         requireValue(m, '该记忆不存在')
-        requireValue(sourceFor(id)?.source !== m.source, '这是建档材料，请从角色管理中撤回整份来源')
+        requireValue(
+          !files.list(id, day).some((f) => f.source === m.source),
+          '这是建档材料，请从角色管理中撤回整份来源',
+        )
         exec('DELETE FROM interview_sessions WHERE person=?', id)
         const linked = all.filter((row) => row.source === m.source)
         for (const row of linked)
@@ -442,14 +425,23 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
           writeVersion(id, day, v.version + 1, next, body.source, '手动修订')
         }
         if (op === 'remember') {
-          const source = sourceFor(id)
+          requireValue(!line(body.memory?.source, 80).startsWith('事件 · '), '请为记忆另设来源编号')
+          const source = files.list(id, day)
           if (source)
-            requireValue(source.source !== line(body.memory?.source, 80), '请为新记忆另设来源编号')
+            requireValue(
+              !source.some((f) => f.source === line(body.memory?.source, 80)),
+              '请为新记忆另设来源编号',
+            )
           add(id, day, body.memory)
         }
         if (op === 'refresh') {
           const m = memories(id, day).find((m) => m.id === body.memoryId)
-          requireValue(m?.touches.length && m.half, '只能强化已接触的经历或观点')
+          requireValue(
+            m?.touches.length &&
+              m.half &&
+              !files.list(id, day).some((f) => f.retired?.includes(m.id)),
+            '只能强化已接触的经历或观点',
+          )
           exec('INSERT OR IGNORE INTO persona_contacts VALUES(?,?)', m.id, day)
         }
       }
@@ -463,6 +455,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
     const d = detail(input.id, between(input.through, 1, clock().day))
     return { id: d.id, through: d.asOf, items: retrieve(d.memories, input.query) }
   }
-  const { run: interview } = interviews(db, { atomic, person, detail, checkRevision })
-  return { list, detail, mutate, sync, recallAt, interview }
+  const { run: interview, start } = interviews(db, { atomic, person, detail, checkRevision })
+  const study = studies(db, { atomic, checkRevision, start, interview })
+  return { list, detail, mutate, sync, recallAt, interview, study, events: world.list }
 }

@@ -27,7 +27,12 @@ const knownProfile = (d) =>
   Object.entries(titles).flatMap(([field, label]) => {
     const value = d.versions[0].profile[field],
       origin = d.origins[field]
-    if (origin.number && !d.memories.some((m) => m.number === origin.number && m.remembered))
+    if (
+      origin.number &&
+      !d.memories.some(
+        (m) => m.source === origin.source && m.number === origin.number && m.remembered,
+      )
+    )
       return []
     if (!value || value === '待确认角色' || value === '未知') return []
     return [
@@ -72,6 +77,7 @@ function freeze(d) {
         source: m.source,
         basis: m.basis,
         number: m.number,
+        cue: m.cue,
       })),
   }
 }
@@ -88,6 +94,12 @@ function contextFor(snapshot, history, question, stimulus) {
   const best = [...snapshot.memories].sort(
     (a, b) => Math.abs(b.strength * b.impact) - Math.abs(a.strength * a.impact),
   )
+  const cue = /决定|决策|判断|取舍|考虑|选择/.test(question)
+    ? '决策风格'
+    : /习惯|偏好|通常|平时|倾向/.test(question)
+      ? '行为偏好'
+      : ''
+  const signal = cue && snapshot.memories.find((m) => m.cue === cue)
   const anchors = [
     best.find((m) => m.impact < 0),
     best.find((m) => m.impact > 0),
@@ -96,6 +108,7 @@ function contextFor(snapshot, history, question, stimulus) {
   ]
   const pool = [
     ...candidates.slice(0, 3),
+    signal,
     ...(follow ? recalled : []),
     ...anchors,
     ...candidates,
@@ -121,6 +134,7 @@ function contextFor(snapshot, history, question, stimulus) {
     follow,
     question,
     stimulus,
+    signal,
     matched: candidates.length,
   }
 }
@@ -197,7 +211,7 @@ function localAnswer(ctx) {
     )
   const prompted =
     shown && (ctx.stimulus || /刚才|展示|这个方案|你说的|这个功能|这项|你提到/.test(q) || follow)
-  if (!generic && !event && !matched && !prompted) return unknown()
+  if (!ctx.signal && !generic && !event && !matched && !prompted) return unknown()
   const recounted = (m) => prev?.refs.includes(m.ref)
   const experiences = memories.filter((m) => m.category === '经历')
   const direct = memories.slice(0, matched)
@@ -211,7 +225,8 @@ function localAnswer(ctx) {
       : work
         ? memories.find((m) => m.category === '事实' && !/^我是|^岗位/.test(m.text))
         : null
-  const main = primary || (follow && prev && !matched ? next : null) || memories[0]
+  const main =
+    (!event && ctx.signal) || primary || (follow && prev && !matched ? next : null) || memories[0]
   const refs = new Set()
   const sentences = []
   function say(ref, text) {
@@ -292,7 +307,12 @@ async function groundedRewrite(provider, ctx) {
   }
   const system =
     '你是软件用户本人。请把回答草稿改写成简短自然的中文口语，用第一人称回答问题。保留关键经历和当前立场，不要介绍自己，不要新增事实、数字或建议，不重复问题。只返回一个 JSON 对象，answer 是改写后的两三句话。'
-  const result = await provider.complete(system, JSON.stringify(prompt), 350, 'interview')
+  const task = ctx.probeRequested ? 'dialogue' : 'interview'
+  const instruction = ctx.probeRequested
+    ? system +
+      ' 另加 probe 字段，用研究员的口吻针对回答中一个具体细节追问原因。只问一句，不暗示答案。'
+    : system
+  const result = await provider.complete(instruction, JSON.stringify(prompt), 350, task)
   const answer = safeExcerpt(line(result.answer, 600))
   const cited = basis.join(' ') + draft.answer
   const newNumbers = addsNumbers(answer, cited)
@@ -321,16 +341,23 @@ async function groundedRewrite(provider, ctx) {
   }
   if (draft.answer.includes(end) && !hasOverlapOfState(answer, end))
     final = final.replace(/[。！]?$/, '。') + end
-  return { ...draft, answer: final, render: '本机模型改写' }
+  let probe = draft.probe
+  if (ctx.probeRequested && typeof result.probe === 'string') {
+    try {
+      probe = safeExcerpt(line(result.probe, 100))
+    } catch {}
+  }
+  return { ...draft, answer: final, probe, render: '本机模型改写' }
 }
 async function askModel(provider, ctx) {
   if (provider.model.local) return groundedRewrite(provider, ctx)
-  const evidence = ctx.refs.map(({ ref, basis, text, day, category, strength, impact }) => ({
+  const evidence = ctx.refs.map(({ ref, basis, text, day, category, strength, impact, cue }) => ({
     ref,
     basis,
     text,
     day,
     category,
+    cue,
     strength,
     impact,
   }))
@@ -395,8 +422,15 @@ export function interviews(db, { atomic, person, detail, checkRevision }) {
       .prepare('SELECT data FROM interview_turns WHERE session=? ORDER BY seq')
       .all(s.id)
       .map((t) => JSON.parse(t.data))
-    return { ...s, finished: Boolean(s.finished), snapshot: JSON.parse(s.snapshot), turns }
+    return {
+      ...s,
+      study: rowForStudy(s.id)?.study,
+      finished: Boolean(s.finished),
+      snapshot: JSON.parse(s.snapshot),
+      turns,
+    }
   }
+  const rowForStudy = (id) => db.prepare('SELECT study FROM study_seats WHERE session=?').get(id)
   function list(id) {
     return db
       .prepare(
@@ -408,7 +442,30 @@ export function interviews(db, { atomic, person, detail, checkRevision }) {
   function providerKey(provider) {
     return JSON.stringify(provider?.model ?? null)
   }
-  async function run(input, provider) {
+  function start(input, provider) {
+    const { id } = input,
+      p = person(id)
+    checkRevision(input.revision)
+    requireValue(!p.archived, '归档角色不可新建访谈')
+    const mode = pick(input.mode, ['model', 'local'])
+    if (mode === 'model')
+      requireValue(provider?.model && input.consent === true, '请确认模型和本次访谈的资料发送范围')
+    const snapshot = freeze(detail(id, between(input.day, 1, 9999999)))
+    const key = randomUUID()
+    update(
+      'INSERT INTO interview_sessions(id,person,created,day,mode,provider,snapshot,max_calls) VALUES(?,?,?,?,?,?,?,?)',
+      key,
+      id,
+      new Date().toISOString(),
+      input.day,
+      mode,
+      mode === 'model' ? providerKey(provider) : 'local',
+      JSON.stringify(snapshot),
+      between(input.limit, 1, 8),
+    )
+    return get(id, key)
+  }
+  async function run(input, provider, agent = false) {
     const op = pick(input?.op, ['start', 'read', 'list', 'ask', 'finish', 'delete'])
     const extra = {
       start: ['day', 'mode', 'consent', 'limit', 'revision'],
@@ -422,33 +479,10 @@ export function interviews(db, { atomic, person, detail, checkRevision }) {
     const { id, session } = input
     const p = person(id)
     if (op === 'list') return list(id)
-    if (op === 'start')
-      return atomic(() => {
-        checkRevision(input.revision)
-        requireValue(!p.archived, '归档角色不可新建访谈')
-        const mode = pick(input.mode, ['model', 'local'])
-        if (mode === 'model')
-          requireValue(
-            provider?.model && input.consent === true,
-            '请确认模型和本次访谈的资料发送范围',
-          )
-        const snapshot = freeze(detail(id, between(input.day, 1, 9999999)))
-        const key = randomUUID()
-        update(
-          'INSERT INTO interview_sessions(id,person,created,day,mode,provider,snapshot,max_calls) VALUES(?,?,?,?,?,?,?,?)',
-          key,
-          id,
-          new Date().toISOString(),
-          input.day,
-          mode,
-          mode === 'model' ? providerKey(provider) : 'local',
-          JSON.stringify(snapshot),
-          between(input.limit, 1, 8),
-        )
-        return get(id, key)
-      })
+    if (op === 'start') return atomic(() => start(input, provider))
     const s = get(id, session)
     if (op === 'read') return s
+    requireValue(agent || !rowForStudy(session), '请在研究项目中管理这场访谈', 409)
     if (op === 'delete') {
       requireValue(input.confirm === session, '请确认删除')
       update('DELETE FROM interview_sessions WHERE id=? AND person=?', session, id)
@@ -475,6 +509,7 @@ export function interviews(db, { atomic, person, detail, checkRevision }) {
     const stimulus = safeExcerpt(line(input.stimulus ?? '', 600, false))
     requireValue(!stimulus || s.turns.length, '请先完成一轮无展示提问')
     const ctx = contextFor(s.snapshot, s.turns, question, stimulus)
+    ctx.probeRequested = agent && !s.turns.length
     const receipt = update(
       'UPDATE interview_sessions SET attempts=attempts+1 WHERE id=? AND attempts=? AND finished=0',
       session,
@@ -504,11 +539,13 @@ export function interviews(db, { atomic, person, detail, checkRevision }) {
           at: new Date().toISOString(),
         }
         update('INSERT INTO interview_turns VALUES(?,?,?)', session, seq, JSON.stringify(turn))
+        if (agent && seq === 4)
+          update('UPDATE interview_sessions SET finished=1 WHERE id=?', session)
         return get(id, session)
       })
     } finally {
       running.delete(session)
     }
   }
-  return { run }
+  return { run, start }
 }

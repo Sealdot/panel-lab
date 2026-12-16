@@ -12,6 +12,8 @@ function schema(task, input) {
     const ids = options([0, ...JSON.parse(input).map((e) => e.number)])
     return object({ role: ids, context: ids, goal: ids, concern: ids })
   }
+  if (task === 'guide') return object({ opening: string, focus: string, closing: string })
+  if (task === 'dialogue') return object({ answer: string, probe: string })
   if (task === 'interview')
     return object({
       answer: string,

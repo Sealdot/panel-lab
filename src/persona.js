@@ -99,7 +99,7 @@ export function recall(m, day) {
   const last = touches.at(-1)
   if (last == null) return null
   const strength = m.half ? 2 ** (-(day - last) / m.half) : 1
-  return { ...m, touches, last, strength, remembered: strength >= 0.25 }
+  return { ...m, touches, last, strength, remembered: !m.retired && strength >= 0.25 }
 }
 // Group repeated statements from the same source. Opposing statements survive.
 export function project(profile, memos, day) {

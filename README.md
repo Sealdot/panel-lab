@@ -5,9 +5,9 @@
 
 Local-first, open-source user research. Turn approved excerpts into versioned personas, interview them at a point in time, and inspect the evidence behind each simulated response. The interface and guides are in Chinese.
 
-**v0.3.0 · 材料建档与深度访谈**　用已获授权的单人材料创建角色，在不同日期追问同一件事。可逐轮核对当时的经历、长期记忆、态度和展示过的方案。默认离线规则不需要密钥或安装依赖。按需启用本机 GGUF 模型或兼容接口。模拟回答和意愿分数尚未经过真人样本验证。
+**v0.4.0 · 研究项目**　为同一位角色合并回访材料，逐项处理分歧。按主题生成可编辑提纲，批量访谈并核对不同日期的认知和经历。支持手动安排世界事件和导出含依据的报告。默认离线运行，也可选择本机 GGUF 或兼容接口。回答为模拟内容，仍需真人验证。
 
-[材料与访谈指南](docs/INTERVIEWS.md) · [角色工作台指南](docs/PERSONA-STUDIO.md) · [产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
+[研究项目操作指南](docs/STUDIES.md) · [材料与访谈指南](docs/INTERVIEWS.md) · [角色工作台指南](docs/PERSONA-STUDIO.md) · [产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
 
 ## Quick start · 快速启动
 
@@ -21,6 +21,14 @@ npm start
 ```
 
 下载压缩包的用户可在解压后的项目根目录直接运行最后两条命令。使用本机回环地址 127.0.0.1，服务会检查 Host 和 Origin。按 Ctrl+C 停止。部分 Node 版本会在标准错误流提示内置 SQLite 仍属实验特性。
+
+## 运行一个研究项目
+
+在 [研究项目](http://127.0.0.1:4317/studies#new) 填入示例，选择三位角色，生成提纲并核对。每人依次回答经历、追问、判断和方案反应。可以暂停续访，点击主题下的名字回查原始记录。角色工作台中的个人访谈仍独立保存。
+
+![研究报告与对照依据](docs/study-report.png)
+
+在「角色档案」追加已获授权的同人回访记录，或在「世界事件」手动安排公开消息。推进日期后新开项目，比较接触前后同一角色的回答。[操作指南](docs/STUDIES.md)说明了模型授权、预算、数据撤回和验证限制。
 
 ## 从材料开始一次访谈
 
@@ -107,7 +115,7 @@ node src/cli.js show "$RUN"
 ## 数据边界与路线
 
 - 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。工作台保存个人档案、选中的材料摘录、记忆、逐日快照与访谈记录。传播实验室保存配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
-- v0.3 仅供单机研究实验。支持按来源撤回单份建档材料及衍生角色，无法撤回已导出的文件或外部留存。没有身份认证、加密存储、多租户隔离或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
+- v0.4 仅供单机研究实验。支持回退最后一次材料追加、撤回建档来源与衍生角色、删除项目或撤回事件，无法撤回已导出的文件或外部留存。没有身份认证、加密存储、多租户隔离或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
 - **下一阶段 M1** 计划支持授权材料批量建组、跨角色事件传播与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
 
 ## License

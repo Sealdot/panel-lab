@@ -1,6 +1,6 @@
 {
   "name": "panel-lab",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first research with evidence-backed personas, evolving memory and time-scoped interviews",
   "type": "module",
   "private": true,

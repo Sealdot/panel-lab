@@ -39,6 +39,8 @@ function bindMode() {
 
 export function openResearch({ kind, db, d, api, onCreated }) {
   const el = $('research')
+  const append = kind === 'append'
+  const existing = append ? d.versions[0].profile : null
   let pending = false,
     active = {},
     packet,
@@ -109,11 +111,11 @@ export function openResearch({ kind, db, d, api, onCreated }) {
   function intake() {
     const filled = previous || {}
     screen(
-      '从材料创建角色',
+      append ? '追加材料 · ' + existing.name : '从材料创建角色',
       '01 / 02　导入单人资料 · 复核后才保存',
       `<div class="rGrid">
   <div class="rColumn">
-   <div class="row"><h3>${icon('file')}原始材料</h3>${button('example', '试用虚构示例', 'spark', 'bare compact')}</div>
+   <div class="row"><h3>${icon('file')}原始材料</h3>${!append || d.evidence.demo ? button('example', append ? '试用回访示例' : '试用虚构示例', 'spark', 'bare compact') : ''}</div>
    <label class="drop">${icon('folder', 20)} 选择 TXT、Markdown 或 CSV 文件<input type="file" id="sourceFile" accept=".txt,.md,.csv"></label>
    <textarea aria-label="访谈材料" required name="text" rows="12" maxlength="30000" placeholder="粘贴脱敏访谈、工单或调研摘录，每行一条。&#10;受访者：我是……&#10;经历：上次……&#10;顾虑：我担心……">${esc(filled.text)}</textarea>
    <small>最多 80 条陈述，每条不超过 400 字。CSV 需含“原文”或 text 列。请移除姓名、联系方式及后续验证结果。</small>
@@ -129,7 +131,7 @@ export function openResearch({ kind, db, d, api, onCreated }) {
    )}</select></label></div>
    ${engine(db.model)}
    <label class="check"><input name="authorized" type="checkbox" required>我已获准使用这些材料进行模拟研究，已脱敏且只包含同一受访者的内容。</label>
-   <p class="hint">仅保存复核选中的摘录和档案。观察来自材料，角色的后续回答均为模拟。</p>
+   <p class="hint">${append ? '将合并到 ' + esc(existing.name) + ' 的档案中，请确认来源与原材料属于同一位受访者。' : '仅保存复核选中的摘录和档案。观察来自材料，角色的后续回答均为模拟。'}</p>
   </div></div>`,
       button('close', '取消') + submit('提取候选'),
       true,
@@ -160,8 +162,10 @@ export function openResearch({ kind, db, d, api, onCreated }) {
     }
     active = {
       example() {
-        f.text.value = db.exampleText
-        f.source.value = 'DEMO-01'
+        f.text.value = append
+          ? '目标：把每周核对变成异常时才检查。\n经历：试用时恢复了一次旧版本，没再逐店核对。\n我习惯先在一家店试运行，再安排其他门店切换。\n做决定时我会先问同事有没有试过，再看演示。'
+          : db.exampleText
+        f.source.value = append ? 'DEMO-FOLLOW-' + d.materials.length : 'DEMO-01'
         f.format.value = 'text'
         f.date.value = localDay()
         f.authorized.checked = true
@@ -182,17 +186,28 @@ export function openResearch({ kind, db, d, api, onCreated }) {
   function verify() {
     const { draft } = packet
     const entries = draft.entries
+    const norm = (v) => v.normalize('NFKC').replace(/\s+/g, '')
+    const duplicate = (e) => append && d.memories.some((m) => norm(m.text) === norm(e.text))
+    const signal = (e) =>
+      /决定|决策|取舍|判断/.test(e.text)
+        ? '决策风格'
+        : /习惯|通常|偏好|总是|倾向于/.test(e.text)
+          ? '行为偏好'
+          : ''
+
     const fieldControls = Object.entries(titles)
       .map(([key, title]) => {
-        const found = entries.filter((r) => r.field === key)
+        const found = entries.filter((r) => r.field === key && !duplicate(r))
         const explicit = found.length === 1 ? found[0] : null
         const choices = [
-          ['0', '研究假设 / 未知'],
-          ...entries.map((r) => [String(r.number), `L${r.number} · ${r.text.slice(0, 22)}`]),
+          ['0', append ? '沿用原值' : '研究假设 / 未知'],
+          ...entries
+            .filter((r) => !duplicate(r))
+            .map((r) => [String(r.number), `L${r.number} · ${r.text.slice(0, 22)}`]),
         ]
         const select = `<select aria-label="${title}依据" name="link-${key}" data-link="${key}" required>${found.length > 1 ? '<option value="">多条候选，请裁决或选未知</option>' : ''}${options(choices, explicit ? String(explicit.number) : null)}</select>`
         return `<div class="mapped"><div class="row"><b>${title}</b>${select}</div>
-    <input name="${key}" aria-label="${title}" value="${esc(explicit?.value || '')}" maxlength="${key === 'role' ? 40 : key === 'context' ? 140 : 180}" placeholder="未知可留空"></div>`
+    <input name="${key}" aria-label="${title}" value="${esc(explicit?.value || '')}" maxlength="${key === 'role' ? 40 : key === 'context' ? 140 : 180}" placeholder="${append ? '未指定则保留原值' : '未知可留空'}">${append ? `<div class="resolve"><small>原档案　${esc(existing[key] || '未知')}</small><label hidden id="change-${key}">两份材料有差异<select aria-label="${title}分歧" name="choice-${key}"><option value="">请选择处理方式</option><option value="keep">沿用原值，新陈述仅备查</option><option value="update">使用新陈述，旧依据留在历史</option></select></label></div>` : ''}</div>`
       })
       .join('')
     screen(
@@ -204,7 +219,7 @@ export function openResearch({ kind, db, d, api, onCreated }) {
    <div class="extracts">${entries
      .map(
        (r) => `<article class="excerpt">
-    <label class="check"><input type="checkbox" name="keep-${r.number}" checked><span><b>L${r.number} ${r.model ? ' · 模型定位' : ''}</b>${esc(r.text)}</span></label>
+    <label class="check"><input type="checkbox" name="keep-${r.number}" ${duplicate(r) ? 'disabled' : 'checked'}><span><b>L${r.number} ${duplicate(r) ? ' · 已有记录' : ''}${r.model ? ' · 模型定位' : ''}</b>${esc(r.text)}</span></label>
     <div class="pair"><select name="type-${r.number}" aria-label="L${r.number} 类型">${options(['事实', '观点', '经历'], r.category)}</select>
     <select name="impact-${r.number}" aria-label="L${r.number} 影响">${options(
       [
@@ -215,23 +230,49 @@ export function openResearch({ kind, db, d, api, onCreated }) {
         [2, '强正向'],
       ],
       0,
-    )}</select></div>
+    )}</select><select name="cue-${r.number}" aria-label="L${r.number} 行为线索">${options([['', '不标注'], '决策风格', '行为偏好'], signal(r))}</select></div>
    </article>`,
      )
      .join('')}</div>
    </section><section class="rColumn">
    <h3>${icon('studio')}候选角色</h3>
-   ${textField('研究化名', 'name', '受访者 ' + draft.source.slice(0, 14), 24, true)}
+   ${append ? '<b>' + esc(existing.name) + ' · v' + d.versions[0].version + '</b>' : textField('研究化名', 'name', '受访者 ' + draft.source.slice(0, 14), 24, true)}
    ${fieldControls}
-   <div class="pair"><label>阅读习惯 · 假设<select name="routine">${options(['工作日', '每天', '每周三', '周末'])}</select></label>
+   ${
+     append
+       ? '<p class="hint">仅提交已选摘录。未采纳的分歧只供研究员备查，不参与记忆或访谈。</p>'
+       : `<div class="pair"><label>阅读习惯 · 假设<select name="routine">${options(['工作日', '每天', '每周三', '周末'])}</select></label>
    <label>关注渠道 · 假设<select name="channel">${options(['团队交流', '产品公告', '行业社区', '邮件简报'])}</select></label></div>
-   <small>初始探索意愿为 50 分，可在建档后修改。材料经历从入库日起衰减，事实保持常驻。原文字段必须逐字匹配所选行，改写请标为假设。</small>
+   <small>初始探索意愿为 50 分，可在建档后修改。材料经历从入库日起衰减，事实保持常驻。原文字段必须逐字匹配所选行，改写请标为假设。</small>`
+   }
    <label class="check"><input name="reviewed" type="checkbox" required>我已核对保留的摘录、字段依据和冲突。</label>
    </section></div>`,
-      button('back', '返回材料', 'back', 'bare push') + submit('确认建档', 'tick'),
+      button('back', '返回材料', 'back', 'bare push') +
+        submit(append ? '确认合并' : '确认建档', 'tick'),
       true,
     )
     const f = $('researchForm').elements
+    $('researchForm').onchange = (e) => {
+      if (e.target !== f.reviewed) f.reviewed.checked = false
+    }
+    function differences(k) {
+      if (!append) return
+      const v = f[k].value.trim(),
+        value = f['link-' + k].value
+      const diff =
+        value && value !== '0' && existing[k] && existing[k] !== '未知' && existing[k] !== v
+      $('change-' + k).hidden = !diff
+      f['choice-' + k].required = !!diff
+      f['choice-' + k].value = ''
+      f[k].disabled = value === '0'
+    }
+    for (const k of Object.keys(titles)) {
+      differences(k)
+      f[k].oninput = () => {
+        differences(k)
+        f.reviewed.checked = false
+      }
+    }
     const selectField = (key, n) => {
       const row = entries.find((r) => r.number === n)
       f[key].value = row ? row.value.slice(0, f[key].maxLength) : ''
@@ -242,6 +283,7 @@ export function openResearch({ kind, db, d, api, onCreated }) {
         (node) =>
           (node.onchange = () => {
             if (node.value !== '0') selectField(node.dataset.link, Number(node.value))
+            differences(node.dataset.link)
             f.reviewed.checked = false
           }),
       )
@@ -251,10 +293,12 @@ export function openResearch({ kind, db, d, api, onCreated }) {
         for (const key of Object.keys(titles)) {
           const sel = f['link-' + key]
           const opt = [...sel.options].find((o) => o.value === String(e.number))
+          if (!opt) continue
           opt.disabled = !on
           if (!on && sel.value === String(e.number)) {
             sel.value = '0'
             f[key].value = ''
+            differences(key)
           }
         }
         f.reviewed.checked = false
@@ -268,24 +312,43 @@ export function openResearch({ kind, db, d, api, onCreated }) {
           .map((e) => ({
             number: e.number,
             category: v['type-' + e.number],
+            cue: v['cue-' + e.number],
             impact: Number(v['impact-' + e.number]),
           }))
         const links = Object.fromEntries(
           Object.keys(titles).map((k) => [k, Number(v['link-' + k])]),
         )
-        const profile = {
-          name: v.name,
-          role: v.role.trim() || '未知',
-          context: v.context,
-          goal: v.goal,
-          concern: v.concern,
-          avatar: db.people.length % 8,
-          routine: v.routine,
-          channel: v.channel,
-          openness: 50,
-        }
+        const profile = append
+          ? {
+              ...existing,
+              ...Object.fromEntries(
+                Object.keys(titles)
+                  .filter((k) => links[k])
+                  .map((k) => [k, v[k]]),
+              ),
+            }
+          : {
+              name: v.name,
+              role: v.role.trim() || '未知',
+              context: v.context,
+              goal: v.goal,
+              concern: v.concern,
+              avatar: db.people.length % 8,
+              routine: v.routine,
+              channel: v.channel,
+              openness: 50,
+            }
         const result = await api('', {
-          op: 'import',
+          ...(append
+            ? {
+                op: 'append',
+                id: d.id,
+                samePerson: true,
+                decisions: Object.fromEntries(
+                  Object.keys(titles).map((k) => [k, v['choice-' + k]]),
+                ),
+              }
+            : { op: 'import' }),
           revision: db.revision,
           review: { ...packet, profile, selected, links, reviewed: v.reviewed === 'on' },
         })
@@ -379,7 +442,10 @@ export function openResearch({ kind, db, d, api, onCreated }) {
   function chat(s, warning = '') {
     const p = s.snapshot
     const closed =
-      s.finished || s.attempts >= s.max_calls || !!db.people.find((x) => x.id === d.id)?.archived
+      s.study ||
+      s.finished ||
+      s.attempts >= s.max_calls ||
+      !!db.people.find((x) => x.id === d.id)?.archived
     const last = s.turns.at(-1)
     const model = s.mode === 'model' ? JSON.parse(s.provider) : null
     const session = s.id
@@ -393,7 +459,9 @@ export function openResearch({ kind, db, d, api, onCreated }) {
    ${transcript(s)}
    ${
      closed
-       ? '<div class="readOnly">本次访谈已只读，可导出记录或返回新建会话。</div>'
+       ? s.study
+         ? `<a class="readOnly" href="/studies#${s.study}">在研究项目中查看进度与报告 →</a>`
+         : '<div class="readOnly">本次访谈已只读，可导出记录或返回新建会话。</div>'
        : `
    <div class="composer">
    ${last ? button('fill', '建议追问　' + last.probe, 'spark', 'bare suggestion', last.probe) : ''}
@@ -409,7 +477,7 @@ export function openResearch({ kind, db, d, api, onCreated }) {
    ${reference.map((m) => `<div class="memoryRef"><small>D${m.last} · ${esc(m.category)} · ${Math.round(m.strength * 100)}%</small><p>${esc(m.text)}</p></div>`).join('')}
    <div class="hint">生成回答仅是研究假设，不能作为真人引语。回答依据可逐轮展开核对。</div>
    </aside></div>`,
-      `${button('history', '会话列表', 'back', 'bare push')}${button('delete', '删除', 'trash', 'bare danger')}${button('export', '导出', 'save', 'compact')}${closed ? '' : button('finish', '结束访谈', '', 'compact')}`,
+      `${button('history', '会话列表', 'back', 'bare push')}${s.study ? '' : button('delete', '删除', 'trash', 'bare danger')}${button('export', '导出', 'save', 'compact')}${closed ? '' : button('finish', '结束访谈', '', 'compact')}`,
       true,
     )
     el.classList.add('chatRoom')
@@ -507,6 +575,6 @@ export function openResearch({ kind, db, d, api, onCreated }) {
       },
     }
   }
-  if (kind === 'material') intake()
+  if (kind === 'material' || append) intake()
   else return lobby()
 }
