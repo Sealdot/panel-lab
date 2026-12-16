@@ -1,6 +1,6 @@
 # A study you can replay
 
-[Home](../README.md) · [Watch the 55-second tour](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4) · [Setup and privacy](RUNNING.md)
+[Home](../README.md) · [Watch the animation](media/tour.gif) · [Download the 55-second tour (MP4)](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4) · [Setup and privacy](RUNNING.md)
 
 **Research question** — What might make a product team hesitate to try automatic sync across tools?
 

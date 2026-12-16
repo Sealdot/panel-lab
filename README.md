@@ -8,11 +8,20 @@
 
 Panel Lab is a local-first, open-source user research workbench. Build personas from reviewed excerpts, follow their changing memories, and compare interviews before you decide what to test with real participants. The default workflow runs offline without an API key.
 
-[**Watch the 55-second walkthrough**](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4) · [Illustrated guide](docs/TOUR.md) · [Run locally](#run-locally) · [Model setup](docs/RUNNING.md)
+[**Download the 55-second tour (MP4)**](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4) · [Illustrated guide](docs/TOUR.md) · [Run locally](#run-locally) · [Model setup](docs/RUNNING.md)
 
 [![A fictional product manager recalls a permissions failure on day 4, sees a scoped demo on day 12 and hears about a free alternative on day 15. Her simulated trial score changes from 47 to 86 to 55.](docs/media/replay.gif)](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4)
 
 *The demo uses fictional data. The screens and condensed answers are translated into English. The current application interface and built-in interview prompts are in Chinese.*
+
+<details>
+<summary><strong>Watch the full walkthrough here</strong> · 55 seconds · no sound</summary>
+
+![Panel Lab product tour. Replay three interview dates, inspect the cited memories, run a three-person study and trace a permission barrier back to a transcript.](docs/media/tour.gif)
+
+[Open the animation separately](docs/media/tour.gif) · [Read the step-by-step guide](docs/TOUR.md)
+
+</details>
 
 ## What changed Lin’s mind?
 
