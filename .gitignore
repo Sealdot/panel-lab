@@ -9,3 +9,7 @@ private/
 node_modules/
 coverage/
 .DS_Store
+
+# Local inference and private testing
+*.gguf
+/work/

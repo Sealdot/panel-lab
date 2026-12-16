@@ -1,3 +1,4 @@
+import { reviewMaterial, exampleText } from './materials.js'
 import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -6,6 +7,8 @@ import { draftService } from './draft.js'
 const assets = {
   '/': ['../web/studio.html', 'text/html'],
   '/studio': ['../web/studio.html', 'text/html'],
+  '/research.js': ['../web/research.js', 'text/javascript'],
+  '/research.css': ['../web/research.css', 'text/css'],
   '/studio.css': ['../web/studio.css', 'text/css'],
   '/studio.js': ['../web/studio.js', 'text/javascript'],
   '/art.js': ['../web/art.js', 'text/javascript'],
@@ -44,7 +47,7 @@ export function server(db, drafts = draftService()) {
         if (req.url === '/api/studio') {
           const studio = db.getStudio()
           studio.sync()
-          return send(200, { ...studio.list(), model: drafts.model })
+          return send(200, { ...studio.list(), model: drafts.model, exampleText })
         }
         const route = req.url.match(/^\/api\/studio\/([a-f0-9-]{36})(?:\?day=([0-9]+))?$/)
         if (route)
@@ -58,7 +61,14 @@ export function server(db, drafts = draftService()) {
       }
       if (
         req.method === 'POST' &&
-        ['/api/runs', '/api/studio', '/api/studio/draft', '/api/studio/recall'].includes(req.url)
+        [
+          '/api/runs',
+          '/api/studio',
+          '/api/studio/draft',
+          '/api/studio/material',
+          '/api/studio/interview',
+          '/api/studio/recall',
+        ].includes(req.url)
       ) {
         if (
           req.headers['content-type'] !== 'application/json' ||
@@ -78,6 +88,9 @@ export function server(db, drafts = draftService()) {
         } catch {
           return send(400, { error: '请提交合法的 JSON' })
         }
+        if (req.url === '/api/studio/material') return send(200, await reviewMaterial(data, drafts))
+        if (req.url === '/api/studio/interview')
+          return send(200, await db.getStudio().interview(data, drafts))
         if (req.url === '/api/studio/recall') return send(200, db.getStudio().recallAt(data))
         if (req.url === '/api/studio/draft') return send(200, await drafts.generate(data))
         if (req.url === '/api/studio') return send(200, db.getStudio().mutate(data))
@@ -105,7 +118,23 @@ export function server(db, drafts = draftService()) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = openStore(undefined, false, { seed: process.env.PANEL_DEMO !== '0' })
-  const app = server(db)
+  let path = process.env.PANEL_GGUF
+  if (process.argv[2] === '--local-model') {
+    path = process.argv[3] || path
+    if (!path) {
+      const { readdirSync, existsSync } = await import('node:fs')
+      const { join } = await import('node:path')
+      const dir = '.panel-lab/models'
+      const files = (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).filter(
+        (entry) => entry.isFile() && /\.gguf$/i.test(entry.name),
+      )
+      if (files.length !== 1)
+        throw new Error('请用 npm run start:ai -- 模型文件路径 指定一个 GGUF 文件')
+      path = join(dir, files[0].name)
+    }
+  }
+  const drafts = path ? await (await import('./on-device.js')).onDevice(path) : draftService()
+  const app = server(db, drafts)
   app.listen(Number(process.env.PORT ?? 4317), '127.0.0.1', () =>
     console.log('Panel Lab http://127.0.0.1:' + app.address().port),
   )

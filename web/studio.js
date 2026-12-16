@@ -1,3 +1,4 @@
+import { openResearch } from './research.js'
 import { icon, portrait } from './art.js'
 const $ = (id) => document.getElementById(id)
 const html = (s) =>
@@ -116,7 +117,7 @@ async function load(prefer = selected) {
   const data = await api()
   if (ticket !== epoch) return
   db = data
-  $('advance').disabled = $('create').disabled = false
+  $('import').disabled = $('advance').disabled = $('create').disabled = false
   $('advance').innerHTML = icon('clock') + `第 ${db.day} 天 · ${weekday(db.day)}` + icon('down', 14)
   $('summary').textContent =
     `${db.people.filter((p) => !p.archived).length} 个活跃角色　/　${db.people.reduce((n, p) => n + (!p.archived ? p.active : 0), 0)} 条可回忆记录　/　${db.auto ? '按日自动推进' : '手动推进时间'}`
@@ -204,18 +205,21 @@ function memoryList(readOnly) {
        const css = { 事实: 'blue', 经历: 'green', 观点: 'amber' }[m.category]
        const strength = m.half ? Math.round(m.strength * 100) : 100
        return `<article class="memo ${m.remembered ? '' : 'faded'}">
- <div class="row"><div class="meta"><b>D${m.last}</b>${info(m.category, css)}<small>${html(m.basis)} · ${html(m.source)}</small></div>
+ <div class="row"><div class="meta"><b>D${m.last}</b>${info(m.category, css)}<small>${html(m.basis)} · ${html(m.source)}${m.number ? ' · L' + m.number : ''}</small></div>
  <div class="meter">${m.half ? `<progress max="100" value="${strength}" aria-label="记忆强度"></progress>${m.remembered ? strength + '%' : '已淡忘'}` : icon('pin', 14) + '常驻'}</div></div>
  <p>${html(m.text)}</p>
  <details><summary>${html(m.via)} · 接触 ${m.touches.length} 次</summary>
  <small>接触于 ${m.touches.map((t) => 'D' + t).join('、')}　${m.half ? '半衰期 ' + m.half + ' 天' : '固定事实'}　影响 ${['强负向', '负向', '中性', '正向', '强正向'][m.impact + 2]}</small>
  <div class="buttons">${!readOnly && m.half && m.last !== detail.asOf ? btn('refresh', '再次接触', 'reload', 'compact', m.id) : ''}
- ${!readOnly || detail.archived ? btn('revoke', '撤回来源', '', 'bare danger compact', m.id) : ''}</div>
+ ${(!readOnly || detail.archived) && !m.number ? btn('revoke', '撤回来源', '', 'bare danger compact', m.id) : ''}</div>
  </details></article>`
      })
      .join('') ||
    `<div class="blank">${all.length ? '此类别暂无记录' : '还没有记忆。记录一件经历，观察角色如何变化。'}</div>`
  }`
+}
+function escSource(e) {
+  return `${e.demo ? '虚构示例' : '已复核材料'} · ${html(e.source)} · ${e.date} · ${html(e.engine)}。展开各字段依据可核对原文。来源只代表陈述记录，未独立认证。`
 }
 function profileView() {
   const d = detail,
@@ -233,7 +237,7 @@ function profileView() {
  ]
    .map(([k, val]) => `<dt>${k}</dt><dd>${html(val || '未知')}</dd>`)
    .join('')}</dl>
- <p class="hint">档案字段均为研究假设。以下保留每次提交的原始版本，观察记录请单独写入记忆。</p>
+ <p class="hint">${d.evidence ? escSource(d.evidence) : '档案字段均为研究假设。以下保留每次提交的原始版本，观察记录请单独写入记忆。'}</p>
  <details><summary>各字段依据</summary><dl>${Object.entries({
    name: '化名',
    role: '岗位',
@@ -247,7 +251,7 @@ function profileView() {
  })
    .map(([key, label]) => {
      const source = d.origins[key]
-     return `<dt>${label}</dt><dd>D${source.day} · v${source.version} · ${html(source.method)} · ${html(source.source)}</dd>`
+     return `<dt>${label}</dt><dd>D${source.day} · v${source.version} · ${html(source.method)} · ${html(source.source)} · ${html(source.basis)}${source.number ? `<p>L${source.number}　${html(source.quote)}</p>` : ''}</dd>`
    })
    .join('')}</dl></details><h3>版本记录</h3>
  ${d.versions
@@ -290,9 +294,9 @@ function render() {
     `${hist ? `<div class="historic">只读回看 · 第 ${d.asOf} 天 ${btn('present', '回到最新', 'reload', 'compact')}</div>` : ''}
  <section class="panel identity">
  ${portrait(p.avatar, 86)}
- <div class="bio"><div class="name"><h2>${html(p.name)}</h2>${info(d.archived ? '已归档' : d.demo ? '示例角色' : '自建角色', d.demo ? '' : 'green')}</div>
+ <div class="bio"><div class="name"><h2>${html(p.name)}</h2>${info(d.archived ? '已归档' : d.evidence ? (d.evidence.demo ? '材料示例' : '材料角色') : d.demo ? '示例角色' : '自建角色', d.demo ? '' : 'green')}</div>
  <div class="sub">${html(p.role)}${p.context ? '　·　' + html(p.context) : ''}</div><p>${html(p.goal || '尚未设定目标')}</p></div>
- <div class="buttons">${hist ? '' : d.archived ? btn('restore', '恢复', 'reload', 'compact') : btn('edit', '编辑档案', 'edit', 'compact')}
+ <div class="buttons">${btn('interview', d.archived ? '访谈记录' : '深度访谈', 'msg', 'primary compact interviewStart')}${hist ? '' : d.archived ? btn('restore', '恢复', 'reload', 'compact') : btn('edit', '编辑档案', 'edit', 'compact')}
  ${hist ? '' : btn('more', '更多', 'more', 'compact icon-only')}</div></section>
  <div class="bodygrid">
  <section class="panel notes">
@@ -501,7 +505,7 @@ function more() {
   dialog(
     '管理角色',
     `<p>${html(d.versions[0].profile.name)} · 第 ${d.asOf} 天</p>
- <div class="menu">${btn('copy', '复制档案，不带记忆', 'copy')}${btn('export', '导出角色与历史 JSON', 'save')}
+ <div class="menu">${d.evidence ? btn('withdraw', '撤回建档材料与衍生角色', 'trash', 'danger') : btn('copy', '复制档案，不带记忆', 'copy')}${btn('export', '导出角色与历史 JSON', 'save')}
  ${d.archived ? btn('remove', '永久删除角色', 'trash', 'danger') : btn('archive', '归档并暂停演进', 'archive')}</div>`,
   )
 }
@@ -557,6 +561,17 @@ function act(action, key) {
         name: detail.versions[0].profile.name.slice(0, 20) + ' 副本',
       }
       return profileForm(false, '仅复制档案属性。新角色拥有独立 ID 和空白记忆。')
+    case 'interview':
+      return research('interview')
+    case 'withdraw':
+      return dialog(
+        '撤回建档材料',
+        `<p>将永久删除来源“${html(detail.evidence.source)}”及其衍生角色、全部记忆、快照和访谈。无法恢复，外部导出和备份需另行处理。</p>${field('请输入来源编号确认', 'source', '', 48)}`,
+        '确认撤回',
+        (v) => change('withdraw', { id, confirm: v.source }, '已撤回来源并删除关联角色', resetView),
+        '',
+        true,
+      )
     case 'edit':
       draft = detail.versions[0].profile
       return profileForm(true)
@@ -574,7 +589,7 @@ function act(action, key) {
     case 'remove':
       return dialog(
         '永久删除角色',
-        `<p>将删除“${html(detail.versions[0].profile.name)}”在这个工作区的全部档案、接触记录和快照。此操作无法撤销，不影响先前导出的副本。</p>`,
+        `<p>将删除“${html(detail.versions[0].profile.name)}”在这个工作区的全部档案、接触记录、快照和访谈。此操作无法撤销，不影响先前导出的副本。</p>`,
         '永久删除',
         () => change('remove', { id, confirm: id }, '已删除角色', resetView),
         '',
@@ -610,7 +625,7 @@ function act(action, key) {
         source = all.find((m) => m.id === Number(key)).source
       return dialog(
         '撤回记忆来源',
-        `<p>永久移除该角色来源“${html(source)}”下的全部 ${all.filter((m) => m.source === source).length} 条记忆和排期。相关历史判断将重算。不会清理独立档案、其他角色或此前的导出文件。</p>`,
+        `<p>永久移除该角色来源“${html(source)}”下的全部 ${all.filter((m) => m.source === source).length} 条记忆和排期。相关历史判断将重算，此角色已有访谈也将删除。不会清理独立档案、其他角色或此前的导出文件。</p>`,
         '撤回并重算',
         () =>
           change('revoke', { id, memoryId: Number(key) }, '已撤回并重算受影响的快照', resetView),
@@ -656,6 +671,22 @@ document.addEventListener('click', async (e) => {
     error(e)
   }
 })
+function research(kind) {
+  return openResearch({
+    kind,
+    db,
+    d: detail,
+    api,
+    onCreated: async (id) => {
+      $('scope').value = 'all'
+      $('search').value = ''
+      resetView()
+      await load(id)
+      notice('已保存所选材料，角色可以开始访谈')
+    },
+  })
+}
+$('import').onclick = () => research('material')
 $('create').onclick = () => act('new')
 $('advance').onclick = advance
 $('local').onclick = () =>
@@ -700,7 +731,7 @@ function recallDialog() {
               (
                 m,
               ) => `<section class="hit"><div class="meta"><b>D${m.last}</b>${info(m.impact === 0 ? '中性' : m.impact > 0 ? '正向' : '负向', m.impact > 0 ? 'green' : m.impact < 0 ? 'amber' : '')}<small>${Math.round(m.strength * 100)}%</small></div>
-   <p>${html(m.text)}</p><small>#${m.id} · ${html(m.basis)} · ${html(m.source)}</small></section>`,
+   <p>${html(m.text)}</p><small>#${m.id} · ${html(m.basis)} · ${html(m.source)}${m.number ? ' · L' + m.number : ''}</small></section>`,
             )
             .join('')
         : '<p class="hint">没有找到当前可回忆的依据。请换个关键词，或检查当日记忆是否已淡忘。</p>'

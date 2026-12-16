@@ -38,6 +38,22 @@ export function draftService(env = process.env, request = fetch) {
 name 虚构中文化名，最多24字。role 岗位，最多40字。context 场景，最多140字。goal 目标、concern 顾虑，各最多180字。资料不足可用空字符串。routine 必须是 ${rhythms.join('、')} 之一。channel 必须是 ${channels.join('、')} 之一。openness 是0至100的探索意愿整数，仅作假设。avatar 是0至7的整数。不要输出其他字段。`
     let profile
     try {
+      profile = validateProfile(await complete(system, brief, 700))
+    } catch {
+      throw Object.assign(
+        new Error('模型不可用或返回的档案格式不合格。未创建角色，可改用本地建议。'),
+        { status: 502 },
+      )
+    }
+    return {
+      profile,
+      method: '模型建议',
+      reason: '建议来自 ' + config.model + '，请逐项核对。候选内容按假设保存。',
+    }
+  }
+  async function complete(system, brief, cap) {
+    requireValue(config, '未配置大模型')
+    try {
       const result = await request(config.url, {
         method: 'POST',
         redirect: 'error',
@@ -52,23 +68,19 @@ name 虚构中文化名，最多24字。role 岗位，最多40字。context 场�
             { role: 'system', content: system },
             { role: 'user', content: brief },
           ],
-          max_tokens: 700,
+          max_tokens: cap,
           response_format: { type: 'json_object' },
         }),
       })
       if (!result.ok) throw new Error()
-      profile = validateProfile(JSON.parse((await result.json()).choices[0].message.content))
+      const decoded = JSON.parse((await result.json()).choices[0].message.content)
+      if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) throw new Error()
+      return decoded
     } catch {
-      throw Object.assign(
-        new Error('模型不可用或返回的档案格式不合格。未创建角色，可改用本地建议。'),
-        { status: 502 },
-      )
-    }
-    return {
-      profile,
-      method: '模型建议',
-      reason: '建议来自 ' + config.model + '，请逐项核对。候选内容按假设保存。',
+      throw Object.assign(new Error('模型超时、连接失败或未返回合法 JSON。没有保存生成内容。'), {
+        status: 502,
+      })
     }
   }
-  return { model, generate }
+  return { model, generate, complete }
 }

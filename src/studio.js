@@ -1,3 +1,5 @@
+import { approvedMaterial } from './materials.js'
+import { interviews } from './interview.js'
 import { randomUUID } from 'node:crypto'
 import {
   available,
@@ -20,6 +22,10 @@ CREATE TABLE IF NOT EXISTS studio_clock(
 );
 CREATE TABLE IF NOT EXISTS personas(
  id TEXT PRIMARY KEY, born INTEGER NOT NULL, archived INTEGER, demo INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS persona_sources(
+ person TEXT PRIMARY KEY REFERENCES personas(id) ON DELETE CASCADE,
+ source TEXT UNIQUE NOT NULL, digest TEXT UNIQUE NOT NULL, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS persona_versions(
  person TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE, version INTEGER NOT NULL,
@@ -44,6 +50,8 @@ CREATE TABLE IF NOT EXISTS persona_days(
 
 const keys = {
   create: ['profile', 'method', 'source'],
+  import: ['review'],
+  withdraw: ['id', 'confirm'],
   edit: ['id', 'profile', 'source'],
   archive: ['id'],
   restore: ['id'],
@@ -122,7 +130,11 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       1,
       body.profile,
       body.source,
-      demo ? '示例' : pick(body.method, ['手动创建', '本地建议', '模型建议', '复制档案']),
+      body.material
+        ? '材料建档'
+        : demo
+          ? '示例'
+          : pick(body.method, ['手动创建', '本地建议', '模型建议', '复制档案']),
     )
     return id
   }
@@ -273,6 +285,10 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       .sort((a, b) => (a.demo && b.demo ? a.profile.avatar - b.profile.avatar : 0))
     return { day, revision, auto: Boolean(auto), people }
   }
+  function sourceFor(id) {
+    const source = get('SELECT data FROM persona_sources WHERE person=?', id)
+    return source ? JSON.parse(source.data) : null
+  }
   function detail(id, through) {
     const p = person(id)
     const { day, revision } = clock()
@@ -286,6 +302,12 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
     requireValue(history.at(-1)?.day === until, '该日期角色未参与演进', 404)
     const v = versions(id, until),
       all = memories(id, until)
+    const evidence = sourceFor(id)
+    if (evidence)
+      for (const m of all) {
+        const number = evidence.numbers[m.id]
+        if (number) m.number = number
+      }
     const state = project(v[0].profile, all, until)
     // An unrelated edit must not change a field's provenance.
     const origins = {}
@@ -293,7 +315,15 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       let index = 0
       while (v[index + 1] && v[index + 1].profile[key] === v[0].profile[key]) index++
       const { day, version, method, source } = v[index]
-      origins[key] = { day, version, method, source, basis: '假设' }
+      const citation = version === 1 ? evidence?.citations[key] : null
+      origins[key] = {
+        day,
+        version,
+        method,
+        source,
+        basis: citation ? (evidence.demo ? '示例摘录' : '原文摘录') : '假设',
+        ...citation,
+      }
     }
     // Planned exposures are visible to the operator only in the current view.
     const pending = through === undefined ? all.filter((m) => !m.touches.length) : []
@@ -305,6 +335,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       history,
       versions: v,
       origins,
+      evidence,
       pending,
       ...state,
     }
@@ -326,12 +357,51 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
         exec('UPDATE studio_clock SET auto=?,anchor=? WHERE id=1', Number(body.enabled), today())
         return {}
       }
+      if (op === 'import') {
+        const { hash, rows, ...meta } = approvedMaterial(body.review)
+        const { source, demo } = meta
+        requireValue(
+          !get('SELECT 1 FROM persona_sources WHERE source=? OR digest=?', source, hash),
+          '来源编号或同一组摘录已导入，请先核对原角色',
+          409,
+        )
+        const newId = create({ profile: body.review.profile, material: true, source }, day)
+        const numbers = {}
+        for (const r of rows) {
+          const memoryId = add(newId, day, {
+            source,
+            text: r.text,
+            category: r.category,
+            impact: r.impact,
+            via: '直接记录',
+            delay: 0,
+            half: r.category === '事实' ? 0 : 7,
+            basis: demo ? '模拟' : '观察',
+          })
+          numbers[memoryId] = r.number
+        }
+        exec(
+          'INSERT INTO persona_sources VALUES(?,?,?,?)',
+          newId,
+          source,
+          hash,
+          JSON.stringify({ ...meta, numbers, approvedAt: new Date().toISOString() }),
+        )
+        snapshot(newId, day)
+        return { id: newId }
+      }
       if (op === 'create') {
         const newId = create(body, day)
         snapshot(newId, day)
         return { id: newId }
       }
       const p = person(id)
+      if (op === 'withdraw') {
+        const evidence = sourceFor(id)
+        requireValue(evidence && body.confirm === evidence.source, '请确认撤回此材料及其衍生角色')
+        exec('DELETE FROM personas WHERE id=?', id)
+        return {}
+      }
       if (op === 'remove') {
         requireValue(p.archived && body.confirm === id, '请先归档该角色并确认删除')
         exec('DELETE FROM personas WHERE id=?', id)
@@ -343,6 +413,8 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
         const all = memories(id, day)
         const m = all.find((m) => m.id === body.memoryId)
         requireValue(m, '该记忆不存在')
+        requireValue(sourceFor(id)?.source !== m.source, '这是建档材料，请从角色管理中撤回整份来源')
+        exec('DELETE FROM interview_sessions WHERE person=?', id)
         const linked = all.filter((row) => row.source === m.source)
         for (const row of linked)
           exec('DELETE FROM persona_memory WHERE id=? AND person=?', row.id, id)
@@ -369,7 +441,12 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
           )
           writeVersion(id, day, v.version + 1, next, body.source, '手动修订')
         }
-        if (op === 'remember') add(id, day, body.memory)
+        if (op === 'remember') {
+          const source = sourceFor(id)
+          if (source)
+            requireValue(source.source !== line(body.memory?.source, 80), '请为新记忆另设来源编号')
+          add(id, day, body.memory)
+        }
         if (op === 'refresh') {
           const m = memories(id, day).find((m) => m.id === body.memoryId)
           requireValue(m?.touches.length && m.half, '只能强化已接触的经历或观点')
@@ -386,5 +463,6 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
     const d = detail(input.id, between(input.through, 1, clock().day))
     return { id: d.id, through: d.asOf, items: retrieve(d.memories, input.query) }
   }
-  return { list, detail, mutate, sync, recallAt }
+  const { run: interview } = interviews(db, { atomic, person, detail, checkRevision })
+  return { list, detail, mutate, sync, recallAt, interview }
 }

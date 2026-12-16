@@ -3,11 +3,11 @@
 [![Checks](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml/badge.svg)](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Local-first, open-source user research. Build persistent synthetic personas in Persona Studio, track memory over time and compare diffusion scenarios in a separate experiment lab. The interface and design documents are in Chinese.
+Local-first, open-source user research. Turn approved excerpts into versioned personas, interview them at a point in time, and inspect the evidence behind each simulated response. The interface and guides are in Chinese.
 
-**v0.2.0 · Persona Studio**　从一段描述创建虚构角色，记录经历、查看记忆与观点变化，回到某一天核对当时的判断。默认在本机离线运行，无须密钥或安装依赖。按需配置兼容模型生成候选档案。探索意愿是模拟分数，尚未经过真人样本验证。
+**v0.3.0 · 材料建档与深度访谈**　用已获授权的单人材料创建角色，在不同日期追问同一件事。可逐轮核对当时的经历、长期记忆、态度和展示过的方案。默认离线规则不需要密钥或安装依赖。按需启用本机 GGUF 模型或兼容接口。模拟回答和意愿分数尚未经过真人样本验证。
 
-[角色工作台指南](docs/PERSONA-STUDIO.md) · [产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
+[材料与访谈指南](docs/INTERVIEWS.md) · [角色工作台指南](docs/PERSONA-STUDIO.md) · [产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
 
 ## Quick start · 快速启动
 
@@ -21,6 +21,16 @@ npm start
 ```
 
 下载压缩包的用户可在解压后的项目根目录直接运行最后两条命令。使用本机回环地址 127.0.0.1，服务会检查 Host 和 Origin。按 Ctrl+C 停止。部分 Node 版本会在标准错误流提示内置 SQLite 仍属实验特性。
+
+## 从材料开始一次访谈
+
+![深度访谈和模拟回答依据](docs/interview.png)
+
+1. **材料建档**　点「试用虚构示例」，或导入同一位受访者的脱敏 TXT、Markdown、CSV。可用[虚构 CSV 示例](examples/material.csv)配合来源编号 `DEMO-02`。
+2. **复核原文**　逐行核对经历、目标和顾虑，选择要保存的记录。没有原文支持的字段保留为假设。
+3. **深度访谈**　锁定观察日，先问「最近哪件事改变了你的看法？」。继续追问原因，再单独展示方案。点击每轮依据核对日期和出处。访谈不会修改原角色记忆。
+
+[访谈指南](docs/INTERVIEWS.md)提供本机 AI 安装说明、问题范例、历史对照、来源撤回和数据边界。默认使用规则，启用模型时需分别确认提取与应答范围。
 
 ## Persona Studio · 角色工作台
 
@@ -96,9 +106,9 @@ node src/cli.js show "$RUN"
 
 ## 数据边界与路线
 
-- 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。工作台保存个人档案、记忆和逐日快照。传播实验室保存配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
-- v0.2 仅供单机研究实验。没有身份认证、加密存储、多租户隔离、真实资料撤回管理或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
-- **下一阶段 M1** 计划支持授权材料批量建组、来源逐项审核、跨角色事件传播、隔离访谈与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
+- 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。工作台保存个人档案、选中的材料摘录、记忆、逐日快照与访谈记录。传播实验室保存配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
+- v0.3 仅供单机研究实验。支持按来源撤回单份建档材料及衍生角色，无法撤回已导出的文件或外部留存。没有身份认证、加密存储、多租户隔离或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
+- **下一阶段 M1** 计划支持授权材料批量建组、跨角色事件传播与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
 
 ## License
 

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Persona Studio · Panel Lab</title>
     <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/research.css" />
     <script type="module" src="/studio.js"></script>
   </head>
   <body>
@@ -32,7 +33,8 @@
         </div>
         <div class="actions">
           <button id="advance" data-icon="clock" disabled>推进时间</button
-          ><button id="create" class="primary" data-icon="plus" disabled>创建角色</button>
+          ><button id="import" data-icon="file" disabled>材料建档</button>
+          <button id="create" class="primary" data-icon="plus" disabled>创建角色</button>
         </div>
       </section>
       <div class="layout">
@@ -54,6 +56,7 @@
         <div class="focus" id="focus"></div>
       </div>
     </main>
+    <dialog id="research" aria-labelledby="researchTitle"></dialog>
     <dialog id="modal" aria-labelledby="dialog-title"></dialog>
     <div id="notice" role="status" hidden></div>
   </body>

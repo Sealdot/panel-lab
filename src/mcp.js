@@ -50,7 +50,7 @@ function respond(msg) {
     result = {
       protocolVersion: '2025-11-25',
       capabilities: { tools: {} },
-      serverInfo: { name: 'panel-lab', version: '0.2.0' },
+      serverInfo: { name: 'panel-lab', version: '0.3.0' },
     }
   } else if (method === 'ping') result = {}
   else if (!initialized) return error(-32600, 'Initialize first')
