@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Persona Studio · Panel Lab</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="/"
+          ><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#12695b" />
+            <path d="M9 26V10h9a6 6 0 0 1 0 12h-3" stroke="white" stroke-width="3" fill="none" />
+            <circle cx="25" cy="25" r="3.3" fill="#c3ef94" /></svg
+          >Panel Lab</a
+        >
+        <nav>
+          <a href="/" aria-current="page" data-icon="studio">Persona Studio</a
+          ><a href="/lab" data-icon="lab">传播实验室</a>
+        </nav>
+        <button class="bare" id="local" data-icon="shield">本地工作区</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="heading">
+        <div>
+          <h1>角色工作台</h1>
+          <p id="summary">正在读取本地档案…</p>
+        </div>
+        <div class="actions">
+          <button id="advance" data-icon="clock" disabled>推进时间</button
+          ><button id="create" class="primary" data-icon="plus" disabled>创建角色</button>
+        </div>
+      </section>
+      <div class="layout">
+        <aside class="panel directory">
+          <div class="row">
+            <h2>角色库 <span id="count"></span></h2>
+            <select id="scope" aria-label="筛选角色">
+              <option value="all">使用中</option>
+              <option value="mine">自建角色</option>
+              <option value="demo">示例角色</option>
+              <option value="archive">已归档</option>
+            </select>
+          </div>
+          <label class="search" data-icon="search"
+            ><input type="search" id="search" aria-label="搜索角色" placeholder="搜索名字或岗位"
+          /></label>
+          <div id="list"></div>
+        </aside>
+        <div class="focus" id="focus"></div>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

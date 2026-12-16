@@ -1,3 +1,4 @@
+import { openStudio } from './studio.js'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -20,7 +21,7 @@ export const hash = (x) =>
     .digest('hex')
 export const defaultDB = () => resolve(process.env.PANEL_DB || '.panel-lab/panel.sqlite')
 
-export function openStore(file = defaultDB(), readOnly = false) {
+export function openStore(file = defaultDB(), readOnly = false, studioOptions = {}) {
   if (file !== ':memory:' && !readOnly) mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file, { readOnly })
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;')
@@ -165,5 +166,10 @@ export function openStore(file = defaultDB(), readOnly = false) {
       .prepare('SELECT id,parent,engine,created FROM runs ORDER BY rowid DESC LIMIT 100')
       .all()
   }
-  return { get, save, list, branch, advance, trace, score, close: () => db.close() }
+  let studio
+  function getStudio() {
+    ensure(!readOnly, 'Studio unavailable on a read-only connection')
+    return (studio ??= openStudio(db, studioOptions))
+  }
+  return { get, save, list, branch, advance, trace, score, getStudio, close: () => db.close() }
 }

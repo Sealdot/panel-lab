@@ -1,13 +1,13 @@
-# Panel Lab · 传播实验室
+# Panel Lab · AI 用户研究工作台
 
 [![Checks](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml/badge.svg)](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Local-first, open-source user research. Replay a fictional software launch through a panel of 500 personas. Trace who heard the news, what they still remember, and how their response changes when a competing offer appears. The interface and design documents are in Chinese.
+Local-first, open-source user research. Build persistent synthetic personas in Persona Studio, track memory over time and compare diffusion scenarios in a separate experiment lab. The interface and design documents are in Chinese.
 
-**v0.1.0 研究预览版**　用同一组虚构角色，比较消息传播、记忆衰减与团队讨论。可离线运行，无须密钥、模型或第三方依赖。计算结果来自公开规则，当前版本尚未接入大模型访谈，也没有真人样本验证。
+**v0.2.0 · Persona Studio**　从一段描述创建虚构角色，记录经历、查看记忆与观点变化，回到某一天核对当时的判断。默认在本机离线运行，无须密钥或安装依赖。按需配置兼容模型生成候选档案。探索意愿是模拟分数，尚未经过真人样本验证。
 
-[产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
+[角色工作台指南](docs/PERSONA-STUDIO.md) · [产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
 
 ## Quick start · 快速启动
 
@@ -22,9 +22,23 @@ npm start
 
 下载压缩包的用户可在解压后的项目根目录直接运行最后两条命令。使用本机回环地址 127.0.0.1，服务会检查 Host 和 Origin。按 Ctrl+C 停止。部分 Node 版本会在标准错误流提示内置 SQLite 仍属实验特性。
 
+## Persona Studio · 角色工作台
+
+![角色库、长期记忆、探索意愿和接收日程](docs/studio.png)
+
+1. **从示例开始。** 选择林知遥，检索“权限”，核对当天可回忆的证据与反例。
+2. **推进时间。** 点击右上角日期，前进三天。初始示例在 D15 接收到同事推荐的免费替代方案。回到 D12，检查后续消息没有提前出现。
+3. **创建自己的角色。** 填写描述或手动创建，确认候选后保存。默认使用内置分类器与合成模板。设置半衰期、添加经历、安排后续接触，再观察判断变化。
+
+工作台支持档案修订、来源追溯、复制、归档、恢复和单人 JSON 导出。阅读[操作指南](docs/PERSONA-STUDIO.md)了解空白工作区、可选模型、按日自动推进和隐私边界。
+
+## 传播实验室
+
+通过顶部导航或 [本地实验室](http://127.0.0.1:4317/lab) 进入原有 500 人传播模拟。两套人群各自独立，下面的 CLI 和只读 MCP 操作传播实验室的冻结实验。
+
 ![四种传播方式对比、角色时间线和本地版本选择](docs/preview.png)
 
-## 试一次三分钟的研究
+### 试一次三分钟的研究
 
 1. **看谁知道了。** 默认模拟 50 个团队。D1 发布规则同步，D4 说明数据权限，D8 竞品上线免费方案。拖动观察日，核对四种传播方式。
 2. **追踪 P036。** 这位开发者 D2 从同事得知产品，D3 又听到一次。D5 看到权限说明才愿意继续了解，D10 又开始比较免费方案。可以沿路径回查首触。
@@ -82,9 +96,9 @@ node src/cli.js show "$RUN"
 
 ## 数据边界与路线
 
-- 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。数据库存储配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
-- v0.1 仅供单机合成实验。没有身份认证、加密存储、多租户隔离、真实资料撤回管理或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
-- **下一阶段 M1** 计划支持授权材料建组、来源逐项审核、自定义事件、逐日持久快照、隔离访谈与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
+- 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。工作台保存个人档案、记忆和逐日快照。传播实验室保存配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
+- v0.2 仅供单机研究实验。没有身份认证、加密存储、多租户隔离、真实资料撤回管理或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
+- **下一阶段 M1** 计划支持授权材料批量建组、来源逐项审核、跨角色事件传播、隔离访谈与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
 
 ## License
 

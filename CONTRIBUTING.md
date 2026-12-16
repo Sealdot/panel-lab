@@ -8,6 +8,7 @@
 
 | 路径 | 修改范围 |
 |---|---|
+| src/persona.js、src/draft.js、src/studio.js | 工作台的角色生成、条件校验、记忆检索与持久化演进 |
 | src/engine.js | 前后端共用规则，输入校验、人物关系、传播、记忆和判断 |
 | src/store.js | SQLite 版本、重算、分支、推进和核验 |
 | src/cli.js、src/server.js、src/mcp.js | 命令行、回环 HTTP、只读工具 |
