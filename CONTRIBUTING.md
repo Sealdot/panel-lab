@@ -1,25 +1,25 @@
-# 参与 Panel Lab
+# Contributing to Panel Lab
 
-建议先读[产品范围](docs/PRD.md)和[验收计划](docs/VALIDATION.md)。欢迎提交合成案例、反例、复现说明、代码或文档修订。可以使用中文或英文。
+Start with the [illustrated walkthrough](docs/TOUR.md) and [local setup](docs/RUNNING.md). Reproducible failures, small fictional examples, counterexamples and documentation improvements are welcome.
 
-## 本地开发
+## Before submitting a change
 
-使用 Node 24.x。在仓库根目录运行 `npm test`。网页启动命令为 `npm start`。无需安装外部依赖。需要隔离实验时，把 `PANEL_DB` 设为仓库外的临时文件路径。
+1. Describe the research question and show how to reproduce the issue. Use fictional data only. Never commit a workspace database, private report, API token, participant identifier or screenshot of a real conversation.
+2. Add a failing test where possible. Explain how a rule change affects scores and replay. Update the engine version and documentation if the interpretation of an outcome changes.
+3. Use Node.js 24 to run `npm test` and `node examples/replay.mjs`. Run `npm start` to inspect interface changes on wide and narrow screens. Check that exports retain the correct source references.
+4. Keep assumptions, simulated events and observations distinguishable. New external integrations must be opt-in. For diffusion changes, retain comparisons with no source, no forwarding and shuffled relationships.
 
-| 路径 | 修改范围 |
-|---|---|
-| src/persona.js、src/draft.js、src/studio.js | 工作台的角色生成、条件校验、记忆检索与持久化演进 |
-| src/engine.js | 前后端共用规则，输入校验、人物关系、传播、记忆和判断 |
-| src/store.js | SQLite 版本、重算、分支、推进和核验 |
-| src/cli.js、src/server.js、src/mcp.js | 命令行、回环 HTTP、只读工具 |
-| web/ | 网页预览与导出 |
-| examples/、test/、scripts/ | 虚构样例、离线测试、性能测量 |
+## Project map
 
-## 提交前
+| Files | Responsibilities |
+| --- | --- |
+| `src/persona.js`, `src/studio.js`, `src/events.js` | Profiles, recall, daily state and scheduled exposure |
+| `src/materials.js`, `src/sources.js` | Source review, provenance, follow-ups and withdrawal |
+| `src/draft.js`, `src/on-device.js` | Optional model providers |
+| `src/interview.js`, `src/studies.js` | Interview snapshots, follow-ups and study reports |
+| `src/engine.js`, `src/store.js` | Diffusion simulation, SQLite storage and replay |
+| `src/cli.js`, `src/server.js`, `src/mcp.js` | CLI, loopback HTTP server and read-only tools |
+| `web/` | User interface and exports |
+| `examples/`, `test/`, `scripts/` | Fictional fixtures, tests and benchmarks |
 
-1. 说明要解决的研究问题、对应的 PRD 编号和可复现实例。示例必须为虚构材料。不要上传工作区数据库、私有报告、客户标识、令牌或真实聊天截图。
-2. 先添加能复现问题的测试。涉及规则变更时注明哪些数字会变化、原因及旧实验重放方案。改变结果语义需更新引擎版本和受影响的文档。
-3. 运行离线测试。涉及界面时，按验收计划走一遍冻结、分支、回放、窄屏和 CSV 导出。涉及传播时保留无源、无转告和关系打乱对照。
-4. 保持模拟经历和外部证据的区分。工具调用、外部网络和数据共享不能默认启用。未得到独立验证的结果须保留标记。
-
-提交即表示你有权按项目的 [Apache-2.0](LICENSE) 许可提供这些改动。
+By contributing, you confirm that you have the right to provide your changes under the project’s [Apache 2.0 license](LICENSE).
