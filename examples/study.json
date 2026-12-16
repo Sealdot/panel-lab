@@ -1,0 +1,16 @@
+{
+  "study": "sync-pilot",
+  "seed": 42,
+  "media": 25,
+  "relay": 35,
+  "half": 7,
+  "days": 14,
+  "review": true,
+  "rival": true,
+  "profiles": [],
+  "events": [
+    {"id":"launch","day":1,"known":1,"approved":true,"reference":"synthetic:release"},
+    {"id":"review","day":4,"known":4,"approved":true,"reference":"synthetic:permissions"},
+    {"id":"rival","day":8,"known":8,"approved":true,"reference":"synthetic:free-tier"}
+  ]
+}

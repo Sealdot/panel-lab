@@ -1,0 +1,11 @@
+.panel-lab/
+*.db*
+*.sqlite*
+*.sqlite3*
+*.log
+.env*
+*.local.*
+private/
+node_modules/
+coverage/
+.DS_Store

@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>传播实验室 · 团队软件 情景推演</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --ink: #102f34;
+      --line: #d6dfdc;
+      --green: #08685e;
+      --quiet: #4b6567;
+      background: #f4f5f0;
+      color: var(--ink);
+      font:
+        14px/1.6 system-ui,
+        'PingFang SC',
+        sans-serif;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    header,
+    main,
+    footer {
+      max-width: 1210px;
+      margin: auto;
+      padding: 0 30px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-block: 21px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      letter-spacing: 0.14em;
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .logo {
+      display: inline-block;
+      background: var(--green);
+      color: white;
+      padding: 4px 8px;
+      border-radius: 5px;
+      margin-right: 12px;
+    }
+    strong {
+      font-weight: 650;
+    }
+    h1 {
+      font-size: clamp(25px, 4vw, 38px);
+      letter-spacing: -0.03em;
+      margin: 0 0 6px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p {
+      margin: 3px 0 0;
+      color: var(--quiet);
+    }
+    small,
+    .sm {
+      color: var(--quiet);
+      font-size: 12px;
+    }
+    label,
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    select,
+    button,
+    input[type='number'] {
+      background: white;
+      border: 1px solid #bfcecb;
+      min-height: 35px;
+      border-radius: 7px;
+      padding: 6px 11px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #e4efeb;
+    }
+    button.primary {
+      background: var(--green);
+      color: white;
+      border-color: transparent;
+    }
+    input {
+      accent-color: var(--green);
+    }
+    .head,
+    .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .head {
+      margin: 26px 0 23px;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: 255px minmax(0, 1fr);
+      gap: 18px;
+    }
+    .box {
+      padding: 21px 23px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      min-width: 0;
+    }
+    .rail {
+      background: #eaf0ea;
+    }
+    .part {
+      padding: 14px 0;
+      border-bottom: 1px solid #d2deda;
+    }
+    .part:last-child {
+      border: 0;
+      padding-bottom: 0;
+    }
+    .rail input[type='range'] {
+      width: 100%;
+      margin: 9px 0 4px;
+    }
+    .rail select {
+      width: 100%;
+      margin-top: 6px;
+    }
+    .rail b {
+      color: var(--green);
+    }
+    .item {
+      display: flex;
+      padding: 5px 0;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .item input {
+      margin: 5px 0;
+    }
+    .num {
+      font-weight: 620;
+      font-size: 29px;
+      line-height: 1.35;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 19px 0 15px;
+    }
+    .stat {
+      border-left: 2px solid var(--line);
+      padding-left: 12px;
+    }
+    .stat:first-child {
+      border-color: var(--green);
+    }
+    .ticks {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+    .ticks > input {
+      flex: 1;
+      min-width: 75px;
+    }
+    .ticks > strong {
+      min-width: 65px;
+    }
+    .plot {
+      height: 233px;
+      margin: 6px 0;
+    }
+    .plot svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      gap: 13px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    .legend span:before {
+      content: '';
+      display: inline-block;
+      height: 3px;
+      width: 18px;
+      background: var(--c);
+      margin: 0 5px 3px 0;
+    }
+    #compare {
+      margin-top: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .extra {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+    #state {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--green);
+      margin: 12px 0;
+    }
+    #person {
+      width: 78px;
+      font: inherit;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 14px 0 7px;
+      text-align: right;
+    }
+    td,
+    th {
+      padding: 7px 5px;
+      border-bottom: 1px solid #ebefee;
+    }
+    th {
+      color: var(--quiet);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    tr.sel {
+      background: #e6f3ed;
+    }
+    #past {
+      margin: 9px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    #past li {
+      padding: 4px 0;
+    }
+    #past b {
+      display: inline-block;
+      color: var(--green);
+      min-width: 41px;
+    }
+    details {
+      background: #ebeee9;
+      margin: 16px 0;
+      padding: 15px 20px;
+      border-radius: 10px;
+    }
+    details p {
+      margin-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    footer {
+      padding-block: 0 36px;
+    }
+    .pill {
+      background: #f4e8d5;
+      color: #81451f;
+      padding: 4px 10px;
+      border-radius: 25px;
+      font-size: 12px;
+    }
+    a {
+      color: var(--green);
+    }
+    @media (max-width: 830px) {
+      .board,
+      .extra {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      header,
+      main,
+      footer {
+        padding-inline: 14px;
+      }
+      .brand {
+        font-size: 10px;
+      }
+      .logo {
+        margin-right: 5px;
+      }
+      .box {
+        padding: 16px;
+      }
+      .rail {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px 18px;
+      }
+      .rail > h2,
+      .rail > .part:first-of-type,
+      .rail > .part:last-child {
+        grid-column: 1/-1;
+      }
+      .head {
+        margin: 18px 0;
+      }
+      .stats {
+        grid-template-columns: 1fr 1fr;
+      }
+      .part {
+        min-width: 0;
+        padding: 9px 0;
+      }
+      #mode {
+        max-width: 100%;
+      }
+      td,
+      th {
+        padding: 7px 3px;
+      }
+      body {
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 410px) {
+      .brand {
+        letter-spacing: 0.05em;
+      }
+      .pill {
+        padding: 3px 5px;
+      }
+      .rail {
+        gap: 4px 12px;
+      }
+      .num {
+        font-size: 24px;
+      }
+      .sm {
+        font-size: 11px;
+      }
+      .plot {
+        height: 205px;
+      }
+      td {
+        font-size: 12px;
+      }
+      .rail input[type='range'] {
+        margin-inline: 0;
+      }
+      .logo {
+        padding: 4px 5px;
+      }
+      .line {
+        gap: 6px;
+      }
+    }
+    #pulses {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 5px;
+      align-items: end;
+      margin-top: 8px;
+    }
+    #pulses div {
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      color: #4e6264;
+      font-size: 12px;
+    }
+    #pulses i {
+      background: #9bc6b8;
+      width: 82%;
+      border-radius: 3px 3px 0 0;
+    }
+    #pulses .here i {
+      background: #08685e;
+    }
+    #pulses .here {
+      color: #064f47;
+      font-weight: 700;
+    }
+    #pulses small {
+      font-size: 10px;
+    }
+    .trend {
+      border-top: 1px solid var(--line);
+      margin-top: 16px;
+      padding-top: 12px;
+    }
+    @media (max-width: 500px) {
+      #pulses {
+        gap: 1px;
+      }
+      #pulses div {
+        font-size: 10px;
+      }
+    }
+    .snap {
+      background: white;
+      border: 1px solid var(--line);
+      margin-bottom: 16px;
+      padding: 13px 20px;
+      border-radius: 12px;
+    }
+    .snap p {
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .snap select {
+      max-width: 100%;
+      width: 216px;
+    }
+    .custom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 0;
+    }
+    .custom label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .custom input {
+      width: 92px;
+    }
+    .custom button {
+      font-size: 12px;
+    }
+    .custom b {
+      min-width: 35px;
+    }
+    .snap > .line {
+      max-width: 100%;
+    }
+  </style>
+  <header>
+    <div class="brand"><span class="logo">PL</span> PANEL LAB　/　传播实验室</div>
+    <span class="pill">虚构情景 · 无真人样本</span>
+  </header>
+  <main>
+    <div class="head">
+      <div>
+        <h1>一条产品消息，谁会听到？</h1>
+        <p>以虚构的团队软件为例，让同一批 500 个模拟角色经历两周的产品发布与竞品变化。</p>
+      </div>
+      <div class="line">
+        <button id="reset">恢复默认</button
+        ><button class="primary" id="export">导出每日 CSV</button>
+      </div>
+    </div>
+    <section class="snap line" aria-label="本地研究版本">
+      <div>
+        <strong>本地研究版本</strong>
+        <p id="status" role="status">正在读取</p>
+      </div>
+      <div class="line">
+        <select id="versions" aria-label="选择已保存的实验">
+          <option value="">未保存的实验</option>
+        </select>
+        <button id="save" class="primary">冻结当前实验</button>
+      </div>
+    </section>
+    <div class="board">
+      <aside class="box rail">
+        <h2>实验条件</h2>
+        <div class="part">
+          <label
+            >传播方式<select id="mode">
+              <option value="network">团队关系传递</option>
+              <option value="direct">仅媒体触达</option>
+              <option value="shuffle">打乱团队关系</option>
+              <option value="broadcast">全员同步知晓</option>
+            </select></label
+          >
+        </div>
+        <div class="part">
+          <label class="line" for="media">首日媒体上限<b id="m"></b></label
+          ><input id="media" type="range" min="0" max="100" step="1" />
+          <p class="sm">按个人注意力折减</p>
+        </div>
+        <div class="part">
+          <label class="line" for="relay">转告概率上限<b id="r"></b></label
+          ><input id="relay" type="range" min="0" max="100" step="1" />
+          <p class="sm">首次接触后次日传递</p>
+        </div>
+        <div class="part">
+          <label class="line" for="half">记忆半衰期<b id="h"></b></label
+          ><input id="half" type="range" min="1" max="21" />
+          <p class="sm">低于初值 25% 视为淡忘</p>
+        </div>
+        <div class="part">
+          <label
+            >配对随机种子<select id="seed">
+              <option>42</option>
+              <option>7</option>
+              <option>16</option>
+              <option>73</option>
+              <option>100</option>
+            </select></label
+          >
+        </div>
+        <div class="part">
+          <strong>假设事件</strong>
+          <p class="item">D1　规则同步发布</p>
+          <label class="item"><input type="checkbox" id="review" />D4　发布数据权限说明</label
+          ><label class="item"><input type="checkbox" id="rival" />D8　竞品推出免费方案</label>
+        </div>
+      </aside>
+      <section class="box">
+        <div class="line">
+          <h2>消息传播与团队讨论</h2>
+          <span id="desc" class="sm"></span>
+        </div>
+        <div class="stats" aria-live="polite" id="stats"></div>
+        <div class="line">
+          <strong>发布消息累计触达人数</strong><span class="sm">人数上限 500</span>
+        </div>
+        <div class="legend sm" id="legend"></div>
+        <div id="plot" class="plot"></div>
+        <div class="line trend">
+          <strong>每天想继续了解的人数</strong><span id="how" class="sm"></span>
+        </div>
+        <div id="pulses"></div>
+        <div class="ticks">
+          <strong id="today"></strong
+          ><input type="range" aria-label="观察日" min="1" max="14" value="14" id="day" /><button
+            id="play"
+          >
+            逐日回放
+          </button>
+        </div>
+        <p id="compare"></p>
+        <p class="sm">
+          团队讨论门槛设为至少 1 位负责人和 2
+          位开发者愿意继续了解。人数来自预设规则，不代表购买意愿。
+        </p>
+      </section>
+    </div>
+    <div class="extra">
+      <section class="box">
+        <div class="line">
+          <h2>追踪一个角色</h2>
+          <label>编号 <input type="number" id="person" min="1" max="500" value="36" /></label>
+        </div>
+        <div class="custom">
+          <label>痛点强度 <input type="range" min="0" max="100" id="pain" /></label>
+          <b id="weight"></b> <button id="edit">应用假设</button>
+          <button id="clear">移除假设</button>
+        </div>
+        <p id="profile"></p>
+        <div id="state"></div>
+        <ul id="past"></ul>
+        <p class="sm" id="trace"></p>
+      </section>
+      <section class="box">
+        <h2>同一天，四种传播方式</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>模拟方式</th>
+              <th>触达人数</th>
+              <th>仍记得</th>
+              <th>想了解</th>
+              <th>达标团队</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p>
+          把转告概率降为 0，团队传播应与仅媒体触达一致。再把半衰期从 7 天改为 3
+          天，检查触达和记忆的区别。
+        </p>
+      </section>
+    </div>
+    <details>
+      <summary>这些数字是怎样产生的？</summary>
+      <p>
+        假设每个团队有 2 位负责人和 8 位开发者，共 50 个团队。每个人可联系 2 至 3 位本团队成员和 1
+        位外部成员。打乱团队关系时，整张关系图保持不变，随机重排人和节点的对应。种子相同的四组共用相同背景和可比较的媒体抽签。
+      </p>
+      <p>
+        媒体在每个事件的前三天分别按 100%、55%、30%
+        的强度投放，再乘以媒体上限和角色注意力。首次听说的人有一次向每个联系人转告的机会。到达概率是转告上限乘接收者注意力，次日生效。同一天多处收到只记一次，媒体优先。传播链只展示首次来源。全员同步组在每个事件发生当天全部看到，作为极端对照。
+      </p>
+      <p>
+        每次接触恢复该事件记忆。多工具团队、痛点足够强且仍记得发布的角色才可能继续了解。对数据敏感的团队需要仍记得权限说明，记得免费竞品时只有较强痛点者继续。这里的阈值、记忆和传播参数都是示例，尚未用真实数据校准。时间曲线是同一场景的全程回放，日选择器决定截面和可见的个人经历。
+      </p>
+      <p>
+        在本机执行规则计算。保存操作会写入本地 SQLite。界面仅回放同一版本的 14
+        天示例，其他输入请用命令行检查。CSV 记录四种条件的每日汇总。
+      </p>
+    </details>
+  </main>
+  <footer class="sm">
+    PANEL LAB　/　研究原型 v0.1　 ·　 Apache 2.0　 ·　 仅用于检查假设与演示流程
+  </footer>
+  <script type="module" src="/ui.js"></script>
+</html>

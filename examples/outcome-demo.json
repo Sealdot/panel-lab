@@ -1,0 +1,10 @@
+{
+  "study":"sync-pilot",
+  "metric":"unaided_recall",
+  "day":14,
+  "kind":"fixture",
+  "source":"synthetic:illustration-only",
+  "matchedPanel":true,
+  "hits":24,
+  "total":50
+}

@@ -1,0 +1,16 @@
+{
+  "name": "panel-lab",
+  "version": "0.1.0",
+  "description": "Local-first persona panels with replayable memory, diffusion controls and holdout checks",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=24.0.0" },
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "node src/server.js",
+    "lab": "node src/cli.js",
+    "mcp": "node src/mcp.js",
+    "benchmark": "node scripts/benchmark.js",
+    "test": "node --test"
+  }
+}

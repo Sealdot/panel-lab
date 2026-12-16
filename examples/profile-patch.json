@@ -1,0 +1,6 @@
+{
+  "profiles": [
+    {"person":36,"field":"pain","value":0.85,"basis":"inferred","reference":"synthetic:example-brief"},
+    {"person":36,"field":"sensitive","value":true,"basis":"assumed","reference":"synthetic:privacy-test"}
+  ]
+}

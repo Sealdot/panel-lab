@@ -1,0 +1,91 @@
+# Panel Lab · 传播实验室
+
+[![Checks](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml/badge.svg)](https://github.com/Sealdot/panel-lab/actions/workflows/check.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+Local-first, open-source user research. Replay a fictional software launch through a panel of 500 personas. Trace who heard the news, what they still remember, and how their response changes when a competing offer appears. The interface and design documents are in Chinese.
+
+**v0.1.0 研究预览版**　用同一组虚构角色，比较消息传播、记忆衰减与团队讨论。可离线运行，无须密钥、模型或第三方依赖。计算结果来自公开规则，当前版本尚未接入大模型访谈，也没有真人样本验证。
+
+[产品需求与 MVP](docs/PRD.md) · [技术架构](docs/ARCHITECTURE.md) · [校准与验收](docs/VALIDATION.md) · [参与开发](CONTRIBUTING.md)
+
+## Quick start · 快速启动
+
+Use Node.js 24.x with npm. Run these commands, then visit [http://127.0.0.1:4317](http://127.0.0.1:4317). No install step is required.
+
+```sh
+git clone https://github.com/Sealdot/panel-lab.git
+cd panel-lab
+npm test
+npm start
+```
+
+下载压缩包的用户可在解压后的项目根目录直接运行最后两条命令。使用本机回环地址 127.0.0.1，服务会检查 Host 和 Origin。按 Ctrl+C 停止。部分 Node 版本会在标准错误流提示内置 SQLite 仍属实验特性。
+
+![四种传播方式对比、角色时间线和本地版本选择](docs/preview.png)
+
+## 试一次三分钟的研究
+
+1. **看谁知道了。** 默认模拟 50 个团队。D1 发布规则同步，D4 说明数据权限，D8 竞品上线免费方案。拖动观察日，核对四种传播方式。
+2. **追踪 P036。** 这位开发者 D2 从同事得知产品，D3 又听到一次。D5 看到权限说明才愿意继续了解，D10 又开始比较免费方案。可以沿路径回查首触。
+3. **只改一个条件。** 冻结当前实验，关闭竞品方案，再保存为分支。切换版本，检查原结果是否仍能重现。也可以改变单人的痛点假设。
+4. **检查直觉。** 把转告上限调到 0，团队传播曲线应与仅媒体重合。缩短记忆半衰期，观察累计接触人数与仍记得的人数如何分离。
+5. **带走结果。** 网页导出 56 行每日汇总。命令行可查看完整设置、提取单人轨迹，并用独立格式的结果做一次演示核验。
+
+页面固定为 14 天的示例。时间轴显示研究员可见的全程曲线，个人经历只显示截至观察日的接触。网页冻结保存整个实验。指定截止日或自定义事件日期请用 CLI。
+
+## CLI · 本地研究版本
+
+```sh
+node src/cli.js run examples/study.json
+node src/cli.js list
+# ID for the unmodified v0.1.0 example with no parent
+RUN=0c4b321af01688388071
+node src/cli.js trace "$RUN" 36 network 4
+node src/cli.js fork "$RUN" examples/profile-patch.json
+node src/cli.js advance "$RUN" 21
+node src/cli.js score "$RUN" examples/outcome-demo.json
+node src/cli.js show "$RUN"
+```
+
+- `run` 返回版本 ID 与四组末日结果。配置改变时，请使用实际返回的 ID。输入规则见[架构中的数据契约](docs/ARCHITECTURE.md)。
+- `trace` 接收 ID、人物编号 1–500、模式和截止日。模式为 `broadcast`、`direct`、`shuffle` 或默认的 `network`。输出包含档案、来源标记、接触与记忆变化。
+- `fork` 浅合并配置后从第 1 天重新计算，数组整体替换。`advance` 支持推进到第 90 天，提交前检查原有日期的汇总。两者都保留父版本。
+- `score` 每个版本只接受一份结果。示例的 24/50 是人为构造的数据，输出明确标为 `demo-only`。与团队组 281/500 比较，相差 8.2 个百分点。自报观测仍标记为未经核实。详见[验证限制](docs/VALIDATION.md)。
+- `npm run benchmark` 对固定配置预热 5 次、计时 40 次，输出引擎、运行环境、P50 和 P95。只计规则计算。
+
+## Read-only MCP · 可选只读工具
+
+先运行一次 `run` 或在网页保存版本。将下列配置中的两条绝对路径替换为实际路径，在支持 MCP stdio 的客户端中按需配置。进程使用 Node 24 和协议版本 `2025-11-25`。无需启动网页服务。
+
+```json
+{
+  "mcpServers": {
+    "panel-lab": {
+      "command": "node",
+      "args": ["/absolute/path/panel-lab/src/mcp.js"],
+      "env": {
+        "PANEL_DB": "/absolute/path/panel-lab/.panel-lab/panel.sqlite"
+      }
+    }
+  }
+}
+```
+
+| 工具 | 参数 | 返回 |
+|---|---|---|
+| list_runs | 无 | 最近 100 个已存版本 |
+| compare_modes | run | 四组的逐日汇总 |
+| trace_persona | run、person、day | 团队传播组截至指定日的单人经历 |
+
+工具不提供写入操作。客户端可以读取该数据库的模拟结果与部分引用编号。使用专门的演示库，先确认客户端如何处理工具输出。
+
+## 数据边界与路线
+
+- 默认数据保存在启动目录下的 `.panel-lab/panel.sqlite`。可通过环境变量 `PANEL_DB` 改用独立文件。数据库存储配置、版本关系、汇总与核验，按需重算个人轨迹。停止所有进程后可备份或移除自己的演示库。
+- v0.1 仅供单机合成实验。没有身份认证、加密存储、多租户隔离、真实资料撤回管理或在线采集功能。请勿把服务暴露到公网，勿提交访谈原文、个人资料或密钥。
+- **下一阶段 M1** 计划支持授权材料建组、来源逐项审核、自定义事件、逐日持久快照、隔离访谈与独立评估。托管订阅考虑提供定时数据源、团队审批、备份和受管算力。范围和里程碑见 [PRD](docs/PRD.md)。
+
+## License
+
+Code and original examples are released under [Apache-2.0](LICENSE). Bring only data and model services you are authorized to use.
