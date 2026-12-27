@@ -308,7 +308,9 @@ test('resume | SQLite restart, historical receipt integrity and source cancellat
     question: '遇到过哪些问题？',
   })
   assert.equal(r.turns.length, 2)
-  restored.mutate({ op: 'revoke', revision: 0, id, memoryId: restored.detail(id).memories[0].id })
+  const target = { op: 'revoke', revision: 0, id, memoryId: restored.detail(id).memories[0].id }
+  const { previewToken } = restored.previewWithdrawal(target)
+  restored.mutate({ ...target, previewToken })
   assert.deepEqual(await restored.interview({ op: 'list', id }), [])
 })
 test('HTTP | material review and interviews require local JSON, original host, valid revision', async (t) => {

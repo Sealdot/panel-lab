@@ -8,6 +8,8 @@
 
 Panel Lab is a local-first, open-source user research workbench. Build personas from reviewed excerpts, follow their changing memories, and compare interviews before you decide what to test with real participants. The default workflow runs offline without an API key.
 
+**v0.5.0 Research Preview** adds a preview of the interviews and study answers a withdrawal will remove. Existing users should restart the server and refresh open tabs. Custom clients need a `previewToken` for two withdrawal operations. [Read the upgrade guide](docs/RUNNING.md#upgrading-to-v050).
+
 [**Download the 55-second tour (MP4)**](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4) · [Illustrated guide](docs/TOUR.md) · [Run locally](#run-locally) · [Model setup](docs/RUNNING.md)
 
 [![A fictional product manager recalls a permissions failure on day 4, sees a scoped demo on day 12 and hears about a free alternative on day 15. Her simulated trial score changes from 47 to 86 to 55.](docs/media/replay.gif)](https://raw.githubusercontent.com/Sealdot/panel-lab/main/docs/media/walkthrough.mp4)
@@ -64,7 +66,7 @@ A study interviews **1–12 personas** individually. Each gets four rounds cover
 
 In the [three-person example](docs/TOUR.md#read-the-report), Chen starts evaluating an API on day 3. On day 10, a repository permission request stalls his trial. A single interest score would hide that sequence. That sequence suggests a field study. **When do real users request access, and how many return after approval?**
 
-Reports group cited evidence by keyword and count each persona once per theme. Inspect the underlying records before interpreting a pattern. Simulated interviews can help design a study. Claims about customer demand still require independent observations.
+Reports and Markdown exports group cited memories and source-backed profile fields by keyword. Each simulated persona counts once per theme. Positive and negative labels describe the configured influence of those records. Neither the counts nor the labels establish how common an attitude is among real users.
 
 ## Choose how to run it
 

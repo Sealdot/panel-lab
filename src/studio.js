@@ -1,4 +1,5 @@
 import { events } from './events.js'
+import { withdrawals } from './withdrawals.js'
 import { studies } from './studies.js'
 import { sources } from './sources.js'
 import { interviews } from './interview.js'
@@ -62,11 +63,11 @@ const keys = {
   remove: ['id', 'confirm'],
   remember: ['id', 'memory'],
   refresh: ['id', 'memoryId'],
-  revoke: ['id', 'memoryId'],
+  revoke: ['id', 'memoryId', 'previewToken'],
   advance: ['days'],
   automatic: ['enabled'],
   publish: ['event'],
-  unpublish: ['id', 'confirm'],
+  unpublish: ['id', 'confirm', 'previewToken'],
 }
 export const utcDay = () => Math.floor(Date.now() / 86400000)
 export function openStudio(db, { today = utcDay, seed = true } = {}) {
@@ -252,7 +253,8 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
   // The demo is installed once, only on first access to the Studio.
   db.exec(schema)
   const files = sources(db, { query, get, exec, create, versions, add, writeVersion, snapshot })
-  const world = events(db, { get, query, exec, person, memories, add, snapshot, clock })
+  const world = events(db, { get, query, exec, person, memories, add, clock })
+  const removal = withdrawals({ get, query, exec, person, memories, files, world, snapshot })
   if (!clock())
     atomic(() => {
       if (clock()) return
@@ -348,6 +350,9 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       ...state,
     }
   }
+  function previewWithdrawal(input) {
+    return atomic(() => removal.preview(input, checkRevision(input?.revision).day))
+  }
   function mutate(body) {
     const op = body?.op
     requireValue(typeof op === 'string' && Object.hasOwn(keys, op), '未知操作')
@@ -361,7 +366,7 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
       const { day } = checkRevision(revision)
       exec('UPDATE studio_clock SET revision=revision+1 WHERE id=1')
       if (op === 'publish') return world.publish(body.event, day)
-      if (op === 'unpublish') return world.withdraw(id, body.confirm)
+      if (op === 'unpublish' || op === 'revoke') return removal.apply(body, day)
       if (op === 'automatic') {
         requireValue(typeof body.enabled === 'boolean', '请确定是否启用')
         exec('UPDATE studio_clock SET auto=?,anchor=? WHERE id=1', Number(body.enabled), today())
@@ -386,25 +391,6 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
         requireValue(p.archived && body.confirm === id, '请先归档该角色并确认删除')
         exec('DELETE FROM personas WHERE id=?', id)
         return {}
-      }
-      if (op === 'revoke') {
-        // Remove all memories under this source for this person and rebuild
-        // all affected projections, including archived days, without re-delivery.
-        const all = memories(id, day)
-        const m = all.find((m) => m.id === body.memoryId)
-        requireValue(m, '该记忆不存在')
-        requireValue(
-          !files.list(id, day).some((f) => f.source === m.source),
-          '这是建档材料，请从角色管理中撤回整份来源',
-        )
-        exec('DELETE FROM interview_sessions WHERE person=?', id)
-        const linked = all.filter((row) => row.source === m.source)
-        for (const row of linked)
-          exec('DELETE FROM persona_memory WHERE id=? AND person=?', row.id, id)
-        const first = Math.min(...linked.map((row) => row.added))
-        for (const d of query('SELECT day FROM persona_days WHERE person=? AND day>=?', id, first))
-          snapshot(id, d.day, { deliver: false })
-        return { id, removed: linked.length }
       }
       if (op === 'restore') {
         requireValue(p.archived, '角色已在使用中')
@@ -457,5 +443,5 @@ export function openStudio(db, { today = utcDay, seed = true } = {}) {
   }
   const { run: interview, start } = interviews(db, { atomic, person, detail, checkRevision })
   const study = studies(db, { atomic, checkRevision, start, interview })
-  return { list, detail, mutate, sync, recallAt, interview, study, events: world.list }
+  return { list, detail, mutate, sync, recallAt, interview, study, events: world.list, previewWithdrawal }
 }

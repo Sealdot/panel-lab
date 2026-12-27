@@ -1,5 +1,6 @@
 // Minimal, read-only stdio adapter for locally authorized clients.
 import { createInterface } from 'node:readline'
+import pkg from '../package.json' with { type: 'json' }
 import { openStore, defaultDB } from './store.js'
 import { fields, ensure } from './engine.js'
 const store = openStore(defaultDB(), true)
@@ -50,7 +51,7 @@ function respond(msg) {
     result = {
       protocolVersion: '2025-11-25',
       capabilities: { tools: {} },
-      serverInfo: { name: 'panel-lab', version: '0.4.0' },
+      serverInfo: { name: pkg.name, version: pkg.version },
     }
   } else if (method === 'ping') result = {}
   else if (!initialized) return error(-32600, 'Initialize first')

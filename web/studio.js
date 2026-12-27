@@ -1,11 +1,7 @@
 import { openResearch } from './research.js'
-import { icon, portrait } from './art.js'
+import { icon, portrait, escapeHtml as html } from './art.js'
+import { openWithdrawal } from './withdrawal.js'
 const $ = (id) => document.getElementById(id)
-const html = (s) =>
-  String(s ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  )
 const info = (text, css = '') => `<span class="tag ${css}">${html(text)}</span>`
 const btn = (action, text, ico = '', css = '', data = '') =>
   `<button type="button" class="${css}" data-act="${action}" data-key="${html(data)}" aria-label="${html(text)}">${ico ? icon(ico) : ''}${html(text)}</button>`
@@ -158,6 +154,9 @@ function graph(data) {
  ${rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="${i === last ? 4.6 : 2.5}" fill="${i === last ? '#116656' : 'white'}" stroke="#087662" stroke-width="1.5"><title>第 ${r.day} 天 · ${r.score}</title></circle>`).join('')}</svg>
  <div class="ends"><small>D${rows[0].day}</small><small>${last ? 'D' + rows[last].day : '初始快照'}</small></div>`
 }
+function revokeSource(memoryId) {
+  return `<div class="revokeSource">${btn('revoke', '撤回来源', '', 'bare danger compact', memoryId)}<small>会清除该角色全部访谈</small></div>`
+}
 function tracking(hist) {
   const d = detail,
     prev = d.history.at(-2),
@@ -184,7 +183,7 @@ function tracking(hist) {
      ? ''
      : `<section class="panel queue">
  <div class="row"><h3>${icon('calendar')}接收日程</h3>${btn('schedule', '安排', 'plus', 'bare tiny')}</div>
- ${d.pending.map((m) => `<div class="planned"><small>${m.due > d.asOf ? '最早 D' + m.due : '等待渠道开放'} · ${html(m.via)}</small><p>${html(m.text)}</p><div class="row"><small>${html(m.source)}</small>${btn('revoke', '撤回', '', 'bare tiny', m.id)}</div></div>`).join('') || '<p class="muted">暂无待接收的消息。可为这个角色安排一次未来接触。</p>'}
+ ${d.pending.map((m) => `<div class="planned"><small>${m.due > d.asOf ? '最早 D' + m.due : '等待渠道开放'} · ${html(m.via)}</small><p>${html(m.text)}</p><small>${html(m.source)}</small>${revokeSource(m.id)}</div>`).join('') || '<p class="muted">暂无待接收的消息。可为这个角色安排一次未来接触。</p>'}
  <small>${html(d.versions[0].profile.routine)}查看${html(d.versions[0].profile.channel)} · 未接收不计入记忆</small></section>`
  }
  </aside>`
@@ -211,7 +210,7 @@ function memoryList(readOnly) {
  <details><summary>${html(m.via)} · 接触 ${m.touches.length} 次</summary>
  <small>接触于 ${m.touches.map((t) => 'D' + t).join('、')}　${m.half ? '半衰期 ' + m.half + ' 天' : '固定事实'}　影响 ${['强负向', '负向', '中性', '正向', '强正向'][m.impact + 2]}</small>
  <div class="buttons">${!readOnly && !m.retired && m.half && m.last !== detail.asOf ? btn('refresh', '再次接触', 'reload', 'compact', m.id) : ''}
- ${(!readOnly || detail.archived) && !m.number ? btn('revoke', '撤回来源', '', 'bare danger compact', m.id) : ''}</div>
+ ${(!readOnly || detail.archived) && !m.number ? revokeSource(m.id) : ''}</div>
  </details></article>`
      })
      .join('') ||
@@ -662,19 +661,16 @@ function act(action, key) {
         '已记录再次接触，记忆强度已恢复',
         resetView,
       )
-    case 'revoke': {
-      const all = [...detail.memories, ...detail.pending],
-        source = all.find((m) => m.id === Number(key)).source
-      return dialog(
-        '撤回记忆来源',
-        `<p>永久移除该角色来源“${html(source)}”下的全部 ${all.filter((m) => m.source === source).length} 条记忆和排期。相关历史判断将重算，此角色已有访谈也将删除。不会清理独立档案、其他角色或此前的导出文件。</p>`,
-        '撤回并重算',
-        () =>
-          change('revoke', { id, memoryId: Number(key) }, '已撤回并重算受影响的快照', resetView),
-        '',
-        true,
+    case 'revoke':
+      return openWithdrawal(
+        modal,
+        api,
+        { op: 'revoke', id, memoryId: Number(key), revision: db.revision },
+        () => {
+          resetView()
+          return load(id).then(() => notice('已撤回该角色的来源并重算快照')).catch(error)
+        },
       )
-    }
     case 'recall':
       return recallDialog()
     case 'formula':

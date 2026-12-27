@@ -7,6 +7,8 @@ import { draftService } from './draft.js'
 const assets = {
   '/studies': ['../web/studies.html', 'text/html'],
   '/studies.js': ['../web/studies.js', 'text/javascript'],
+  '/report.js': ['../web/report.js', 'text/javascript'],
+  '/withdrawal.js': ['../web/withdrawal.js', 'text/javascript'],
   '/studies.css': ['../web/studies.css', 'text/css'],
   '/': ['../web/studio.html', 'text/html'],
   '/studio': ['../web/studio.html', 'text/html'],
@@ -73,6 +75,7 @@ export function server(db, drafts = draftService()) {
           '/api/studio/interview',
           '/api/studio/study',
           '/api/studio/recall',
+          '/api/studio/withdrawal-preview',
         ].includes(req.url)
       ) {
         if (
@@ -99,6 +102,8 @@ export function server(db, drafts = draftService()) {
         if (req.url === '/api/studio/interview')
           return send(200, await db.getStudio().interview(data, drafts))
         if (req.url === '/api/studio/recall') return send(200, db.getStudio().recallAt(data))
+        if (req.url === '/api/studio/withdrawal-preview')
+          return send(200, db.getStudio().previewWithdrawal(data))
         if (req.url === '/api/studio/draft') return send(200, await drafts.generate(data))
         if (req.url === '/api/studio') return send(200, db.getStudio().mutate(data))
         const { spec, parent } = data

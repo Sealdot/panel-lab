@@ -1,3 +1,8 @@
+export const escapeHtml = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  )
 const paths = {
   plus: 'M12 5v14M5 12h14',
   next: 'm9 18 6-6-6-6',

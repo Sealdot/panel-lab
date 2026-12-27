@@ -8,6 +8,8 @@ import { reviewMaterial } from '../src/materials.js'
 import { template } from '../src/persona.js'
 import { outline, synthesize } from '../src/studies.js'
 import { server } from '../src/server.js'
+import { withdrawalView } from '../web/withdrawal.js'
+import { grounding, markdown, themes, transcript } from '../web/report.js'
 import { once } from 'node:events'
 
 const goal = '跨工具协作',
@@ -29,6 +31,7 @@ function fixture(t, file = ':memory:') {
     .people.slice(0, 3)
     .map((p) => p.id)
   const mutate = (op, data) => s.mutate({ op, revision: revision(), ...data })
+  const preview = (op, data) => s.previewWithdrawal({ op, revision: revision(), ...data })
   const first = (id, day = s.list().day) =>
     s.interview({ op: 'start', id, day, revision: revision(), mode: 'local', limit: 4 })
   const create = (opts = {}, provider) =>
@@ -46,7 +49,7 @@ function fixture(t, file = ':memory:') {
       provider,
     )
   const step = (r, p) => s.study({ op: 'step', id: r.id, cursor: r.cursor }, p)
-  return { s, ids, db, first, close, mutate, step, create }
+  return { s, ids, db, first, close, mutate, preview, step, create }
 }
 async function review(source, text) {
   const packet = await reviewMaterial({
@@ -231,6 +234,56 @@ test('coding | deduplicate people and source lines, keep both signs, ignore stim
   assert.equal(r.themes[0].rows[0].items.length, 2)
   assert.equal(r.summary.lead.negative.source, 'A')
 })
+test('report | each theme and direction carries its simulation context on screen and in Markdown', async (t) => {
+  const f = fixture(t)
+  const study = await completePanel(f, '团队跨工具同步')
+  const renderName = (_, name) => name
+  const screen = themes(study, renderName)
+  const talk = transcript(study, 1, renderName)
+  const md = markdown(study)
+  assert.doesNotMatch(screen, /<progress|\d+ 人/)
+  assert.match(grounding, /记忆或带原文的档案字段/)
+  assert(md.includes(grounding))
+  for (const g of study.report.themes) {
+    const count = '引用记录涉及 ' + g.rows.length + ' 个模拟角色（去重）'
+    assert(screen.includes(`<summary><b>${g.label}</b><span>${count}</span>`))
+    assert(md.includes('### ' + g.label + ' · ' + count))
+  }
+  for (const output of [screen, md]) {
+    assert.match(output, /不能据此推算真人比例/)
+    assert.match(output, /影响方向来自模拟设定，不代表真人态度/)
+    assert.match(output, /模拟设定 · 正反并存/)
+    assert.match(output, /模拟设定 · 负向影响/)
+    assert.match(output, /模拟设定 · 正向影响/)
+    assert.match(output, /记忆来源 · 模拟/)
+  }
+  for (const output of [talk, md]) {
+    assert.match(output, /模拟回答 · 情景反应/)
+    assert.match(output, /研究假设 · 不计入主题/)
+    assert.match(output, /研究员展示 · 不计入主题/)
+    assert.match(output, /模拟状态 · 不计入主题/)
+  }
+})
+test('report | a cited profile excerpt alone counts, assumptions and inferences stay out of themes', () => {
+  const field = { ref: 'P_goal', basis: '原文摘录', source: '虚构材料', number: 2, text: '目标 · 核对权限' }
+  const other = [
+    { ref: 'M2', basis: '推断', text: '迁移' },
+    { ref: 'P_role', basis: '假设', text: '成本' },
+  ]
+  const members = [[field, ...other], other].map((evidence, i) => ({
+    id: String(i), name: '虚构角色', position: i + 1, version: 1, attitude: '继续了解',
+    turns: [{ seq: 1, kind: '模拟回答', question: '最近的经历？', answer: '展示与试用', evidence }],
+  }))
+  const report = synthesize(members, ['核对权限'])
+  assert.equal(report.grounded, 1)
+  assert(report.themes.every((g) => g.rows.length === 1 && g.rows[0].items[0].ref === field.ref))
+  const study = { members, report, guide: outline(goal, stimulus), day: 12, completed: 0, removed: 0, goal }
+  for (const output of [themes(study, (_, name) => name), markdown(study).split('## 逐人访谈')[0]]) {
+    assert.match(output, /档案来源 · 原文摘录 · 虚构材料 · L2/)
+    assert.match(output, /模拟设定 · 中性或未标注/)
+    assert.doesNotMatch(output, /协作与迁移|使用成本|试用与采用/)
+  }
+})
 test('persistence4 | after process restart resume from the exact next round', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'panel-'))
   const file = join(dir, 'test.sqlite')
@@ -291,10 +344,166 @@ test('events | audience, schedule, reading day, forgotten evidence and withdrawa
   assert.equal(log.audience.find((p) => p.id === b).first, null)
   f.mutate('advance', { days: 15 })
   assert(!JSON.stringify(await f.first(a)).includes(event.title))
-  f.mutate('unpublish', { id, confirm: event.source })
+  const impact = f.preview('unpublish', { id })
+  assert.equal(impact.people.find((p) => p.id === a).fromDay, 15)
+  assert.equal(impact.people.find((p) => p.id === b).fromDay, null)
+  assert.equal(impact.totals.interviews, 2)
+  f.mutate('unpublish', { id, confirm: event.source, previewToken: impact.previewToken })
   assert.equal(f.s.events().length, 0)
   assert(!JSON.stringify(f.s.detail(a)).includes(event.title))
   assert.equal((await f.s.interview({ op: 'list', id: a })).length, 2)
+})
+async function completePanel(f, goal) {
+  let project = await f.create({ goal })
+  while (project.next) project = await f.step(project)
+  assert.equal(project.report.answers, 12)
+  return project
+}
+const demo = { ...event, source: 'DEMO-NEWS-1' }
+test('withdrawal | D12 pending event keeps 12 answers, the same role source leaves 8', async (t) => {
+  for (const op of ['unpublish', 'revoke']) {
+    const f = fixture(t)
+    const [lin] = f.ids
+    const { id } = f.mutate('publish', { event: { ...demo, ids: [lin] } })
+    const project = await completePanel(f, '第一个项目')
+    const memoryId = f.s.detail(lin).pending.find((m) => m.source.includes(demo.source)).id
+    const world = op === 'unpublish'
+    const target = world ? { id } : { id: lin, memoryId }
+    const before = f.s.list().revision
+    const impact = f.preview(op, target)
+    assert.equal(f.s.list().revision, before)
+    assert.equal(impact.people.length, 1)
+    const [person] = impact.people
+    assert.equal(person.name, '林知遥')
+    assert.deepEqual(person.scheduled, [13])
+    assert.equal(person.first, null)
+    assert.equal(person.fromDay, world ? null : 1)
+    assert.equal(impact.totals.interviews, world ? 0 : 1)
+    assert.equal(impact.totals.projectAnswers, world ? 0 : 4)
+    assert.equal(impact.projects.length, world ? 0 : 1)
+    if (!world) assert.equal(impact.projects[0].goal, project.goal)
+    const view = withdrawalView(impact)
+    assert.equal(view.title, world ? '取消世界事件排期' : '撤回来源 · 林知遥')
+    assert.equal(view.action, world ? '确认取消排期' : '撤回来源并清除全部访谈')
+    assert.match(view.content, /尚未接触/)
+    assert.match(view.content, /最早 D13/)
+    assert.match(view.content, /已导出的文件和备份不会同步删除/)
+    assert.match(view.content, world ? /清除 0 场访谈 · 0 条项目回答/ : /第一个项目.*4 条回答/)
+    const payload = { ...target, ...(world ? { confirm: demo.source } : {}) }
+    assert.throws(() => f.mutate(op, payload), { status: 409 })
+    payload.previewToken = impact.previewToken
+    if (world) assert.throws(() => f.mutate(op, { ...payload, confirm: 'wrong' }))
+    f.mutate(op, payload)
+    assert.equal(f.s.detail(lin).pending.some((m) => m.id === memoryId), false)
+    const next = await f.s.study({ op: 'read', id: project.id })
+    assert.equal(next.report.answers, world ? 12 : 8)
+    assert.deepEqual(next.members.map((m) => m.id), world ? f.ids : f.ids.slice(1))
+    if (!world) assert.deepEqual(f.s.events()[0].audience, [])
+  }
+})
+test('withdrawal | D15 first contact removes only the new project answers and later interviews', async (t) => {
+  const f = fixture(t)
+  const [lin] = f.ids
+  const { id } = f.mutate('publish', { event: { ...demo, ids: [lin] } })
+  const old = await completePanel(f, '旧项目')
+  f.mutate('advance', { days: 3 })
+  const current = await completePanel(f, '新项目')
+  const early = await f.first(lin, 14)
+  await f.first(lin)
+  const impact = f.preview('unpublish', { id })
+  assert.equal(impact.people[0].first, 15)
+  assert.equal(impact.people[0].fromDay, 15)
+  assert.deepEqual(impact.people[0].scheduled, [])
+  assert.equal(impact.totals.interviews, 2)
+  assert.equal(impact.totals.projectAnswers, 4)
+  assert.deepEqual(impact.projects, [
+    { id: current.id, goal: '新项目', day: 15, interviews: 1, answers: 4 },
+  ])
+  const view = withdrawalView(impact)
+  assert.equal(view.title, '撤回世界事件')
+  assert.match(view.content, /首次接触 D15/)
+  assert.match(view.content, /清除 D15 起的访谈/)
+  assert.match(view.content, /普通访谈 1 场，项目访谈 1 场/)
+  assert.doesNotMatch(view.content, /旧项目/)
+  f.mutate('unpublish', { id, confirm: demo.source, previewToken: impact.previewToken })
+  assert.equal((await f.s.study({ op: 'read', id: old.id })).report.answers, 12)
+  assert.equal((await f.s.study({ op: 'read', id: current.id })).report.answers, 8)
+  assert.equal((await f.s.interview({ op: 'read', id: lin, session: early.id })).day, 14)
+})
+test('withdrawal | mixed audience, different first days, archived role and same-name projects', async (t) => {
+  const f = fixture(t)
+  const [lin, chen] = f.ids
+  const daily = f.mutate('create', {
+    profile: template(7), method: '手动创建', source: '虚构档案',
+  }).id
+  const ids = [lin, chen, daily]
+  const { id } = f.mutate('publish', { event: { ...demo, ids } })
+  const projects = []
+  for (const days of [1, 2]) {
+    f.mutate('advance', { days })
+    let project = await f.create({ ids, goal: '同名 <项目>' })
+    while (project.next) project = await f.step(project)
+    projects.push(project.id)
+  }
+  f.mutate('archive', { id: daily })
+  const impact = f.preview('unpublish', { id })
+  assert.deepEqual(impact.people.map((p) => p.fromDay), [15, null, 13])
+  assert.equal(impact.totals.scheduled, 1)
+  assert.equal(impact.totals.projectAnswers, 12)
+  assert.equal(impact.projects.length, 2)
+  assert.match(withdrawalView(impact).content, /同名 &lt;项目&gt;/)
+  f.mutate('unpublish', { id, confirm: demo.source, previewToken: impact.previewToken })
+  const remaining = await Promise.all(projects.map((id) => f.s.study({ op: 'read', id })))
+  assert.deepEqual(remaining.map((s) => s.report.answers), [8, 4])
+  assert.deepEqual(remaining.map((s) => s.members.map((m) => m.id)), [[lin, chen], [chen]])
+})
+test('withdrawal | changes without a studio revision invalidate either preview, including empty seats', async (t) => {
+  const f = fixture(t)
+  const [lin] = f.ids
+  const { id } = f.mutate('publish', { event: { ...demo, ids: [lin] } })
+  const memoryId = f.s.detail(lin).pending.find((m) => m.source.includes(demo.source)).id
+  f.mutate('advance', { days: 3 })
+  const revision = f.s.list().revision
+  const previews = () => [
+    { op: 'unpublish', id, confirm: demo.source, previewToken: f.preview('unpublish', { id }).previewToken },
+    { op: 'revoke', id: lin, memoryId, previewToken: f.preview('revoke', { id: lin, memoryId }).previewToken },
+  ]
+  const reject = (previous) => {
+    for (const input of previous)
+      assert.throws(() => f.s.mutate({ ...input, revision }), { status: 409 })
+    assert.equal(f.s.list().revision, revision)
+    assert.equal(f.s.events()[0].audience.length, 1)
+  }
+  let previous = previews()
+  const study = await f.create()
+  reject(previous)
+  previous = previews()
+  await f.step(study)
+  reject(previous)
+  previous = previews()
+  const ordinary = await f.first(lin)
+  reject(previous)
+  previous = previews()
+  await f.s.interview({ op: 'ask', session: ordinary.id, id: lin, round: 0, question: '最近的经历？' })
+  reject(previous)
+  assert.equal((await f.s.study({ op: 'read', id: study.id })).report.answers, 1)
+  assert.equal(f.preview('unpublish', { id }).totals.projectAnswers, 1)
+})
+test('withdrawal | replacing an empty interview with another at the same date requires a new preview', async (t) => {
+  const f = fixture(t)
+  const [id] = f.ids
+  const memoryId = f.s.detail(id).memories[0].id
+  const before = await f.first(id)
+  const old = f.preview('revoke', { id, memoryId })
+  await f.s.interview({ op: 'delete', id, session: before.id, confirm: before.id })
+  const replacement = await f.first(id)
+  const fresh = f.preview('revoke', { id, memoryId })
+  assert.deepEqual(old.totals, fresh.totals)
+  assert.notEqual(old.previewToken, fresh.previewToken)
+  assert.throws(() => f.mutate('revoke', { id, memoryId, previewToken: old.previewToken }), { status: 409 })
+  assert.equal((await f.s.interview({ op: 'list', id }))[0].id, replacement.id)
+  f.mutate('revoke', { id, memoryId, previewToken: fresh.previewToken })
+  assert.deepEqual(await f.s.interview({ op: 'list', id }), [])
 })
 test('approval4 | event review required and bad recipients roll back as a unit', async (t) => {
   const f = fixture(t)
@@ -318,7 +527,7 @@ test('routes4 | study and event HTTP routes with local origin requirements', asy
   await once(app, 'listening')
   t.after(() => app.close())
   const base = 'http://127.0.0.1:' + app.address().port
-  for (const path of ['/studies', '/studies.js', '/studies.css', '/api/studio/events'])
+  for (const path of ['/studies', '/studies.js', '/studies.css', '/report.js', '/withdrawal.js', '/api/studio/events'])
     assert.equal((await fetch(base + path)).status, 200)
   const request = (origin) =>
     fetch(base + '/api/studio/study', {
@@ -328,6 +537,37 @@ test('routes4 | study and event HTTP routes with local origin requirements', asy
     })
   assert.equal((await request('https://outside.example')).status, 403)
   assert.deepEqual((await (await request(base)).json()).guide, outline(goal, stimulus))
+})
+test('withdrawal HTTP | preview requires local origin, original revision and the right target', async (t) => {
+  const f = fixture(t)
+  const app = server(f.db, { model: null }).listen(0, '127.0.0.1')
+  await once(app, 'listening')
+  t.after(() => app.close())
+  const base = 'http://127.0.0.1:' + app.address().port
+  const send = (path, body, origin = base) =>
+    fetch(base + '/api/studio' + path, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  const [lin, other] = f.ids
+  const { id } = f.mutate('publish', { event: { ...demo, ids: [lin] } })
+  const target = { op: 'unpublish', id, revision: f.s.list().revision }
+  const source = {
+    op: 'revoke', id: lin, revision: target.revision,
+    memoryId: f.s.detail(lin).pending.find((m) => m.source.includes(demo.source)).id,
+  }
+  const path = '/withdrawal-preview'
+  assert.equal((await send(path, target, 'http://127.0.0.1:1')).status, 403)
+  assert.equal((await send(path, { ...target, revision: 0 })).status, 409)
+  assert.equal((await send(path, { ...source, id: other })).status, 400)
+  assert.equal((await send(path, { ...target, op: 'remove' })).status, 400)
+  const { previewToken } = await (await send(path, target)).json()
+  assert.equal((await send('', { ...source, previewToken })).status, 409)
+  assert.equal((await send('', { ...target, previewToken, confirm: 'wrong' })).status, 400)
+  assert.equal((await send('', { ...target, previewToken, confirm: demo.source })).status, 200)
+  assert.equal((await send('', { ...target, previewToken, confirm: demo.source })).status, 409)
+  assert.deepEqual(f.s.events(), [])
 })
 test('keywords | custom report terms are literal and never appear in interview prompts', async (t) => {
   const f = fixture(t)
