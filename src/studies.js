@@ -163,12 +163,12 @@ export function synthesize(members, topics = []) {
   const lead = conflict?.contrasts[0]
   const summary = focus
     ? {
-        title: lead ? '同一角色的不同经历 · ' + focus.label : '待验证的线索 · ' + focus.label,
+        title: lead ? '同一模拟角色的两条记录 · ' + focus.label : '待验证的线索 · ' + focus.label,
         body: lead
           ? 'P' +
             String(lead.position).padStart(2, '0') +
-            ' 引用了正反两种影响。建议追问哪些条件改变了判断。'
-          : focus.rows.length + ' 位角色引用了相关记录，建议先核对这些经历的适用场景。',
+            ' 引用的两条记录在模拟设定中影响方向相反。建议追问哪些条件改变了判断。'
+          : '引用记录涉及 ' + focus.rows.length + ' 个模拟角色（去重）。建议先核对记录的适用场景。',
         check: focus.check,
         lead,
       }

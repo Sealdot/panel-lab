@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import pkg from '../package.json' with { type: 'json' }
 import spec from '../examples/study.json' with { type: 'json' }
 import patch from '../examples/profile-patch.json' with { type: 'json' }
 import fixture from '../examples/outcome-demo.json' with { type: 'json' }
@@ -160,6 +161,8 @@ test('local web UI allows same-origin saves and rejects other origins', async (t
   try {
     const url = 'http://127.0.0.1:' + app.address().port
     assert.equal((await fetch(url)).status, 200)
+    const lab = await (await fetch(url + '/lab')).text()
+    assert(lab.includes('研究预览 v' + pkg.version))
     const send = (origin) =>
       fetch(url + '/api/runs', {
         method: 'POST',
@@ -209,6 +212,7 @@ test('MCP handshake, list and bounded trace; no write tools', (t) => {
     .split('\n')
     .map((x) => JSON.parse(x))
   assert.equal(lines.length, 4)
+  assert.deepEqual(lines[0].result.serverInfo, { name: pkg.name, version: pkg.version })
   assert.equal(lines[1].result.tools.length, 3)
   assert.equal(JSON.parse(lines[2].result.content[0].text).history.length, 3)
   assert.equal(lines[3].error.code, -32602)

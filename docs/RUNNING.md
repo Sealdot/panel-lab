@@ -14,6 +14,27 @@ PANEL_DB=.panel-lab/demo.sqlite PORT=4320 npm start
 
 Open [the demo workspace](http://127.0.0.1:4320/). Use `PANEL_DEMO=0` with a **new** database to start without the six Persona Studio examples. Stop all processes using a database before copying or deleting it. The clock advances manually unless you enable daily updates.
 
+## Upgrading to v0.5.0
+
+Stop the old server. Start the new version with Node.js 24 and `npm start`, then refresh any open tabs. If you unpacked the release in a different directory, set `PANEL_DB` to the absolute path of the workspace you want to keep using. A v0.4 workspace needs no manual database migration.
+
+**The two withdrawal actions have different scopes.** Canceling a world event before delivery keeps all interviews. After delivery, each recipient loses interviews from their own first exposure day onward. A recipient who never received the event keeps all interviews. Withdrawing a memory source in Persona Studio clears that persona’s entire interview history, including study answers, even if the message is still pending. Earlier exports and backups remain separate.
+
+### Custom clients
+
+Both actions now require a preview. Send same-origin JSON requests to the local server.
+
+| Action | Fields for `POST /api/studio/withdrawal-preview` | Additional fields for `POST /api/studio` |
+| --- | --- | --- |
+| World event | `op: "unpublish"`, `revision`, `id` (event ID) | `previewToken`, `confirm` (event source identifier) |
+| Persona memory source | `op: "revoke"`, `revision`, `id` (persona ID), `memoryId` | `previewToken` |
+
+1. Read the current `revision` from `GET /api/studio`. Request the preview and show its `people`, `projects` and `totals` to the user.
+2. After confirmation, submit the same fields and the additional fields above. Use the exact `previewToken` from the reviewed response. The server checks the affected sessions and answer counts again inside the write transaction.
+3. A missing or stale token or an outdated revision returns HTTP 409 without deleting records. New interviews or answers can change the impact even when the revision stays the same. Refresh the revision, request another preview and ask the user to confirm again before submitting.
+
+The separate `withdraw` operation for founding material and the Diffusion Lab experiment engine remain unchanged.
+
 ## Choose a model
 
 **Offline rules** are the default. You can import material, inspect memories, run studies and export reports without installing packages or configuring a model. Remove any model configuration from the process environment if you want a rules-only workspace.

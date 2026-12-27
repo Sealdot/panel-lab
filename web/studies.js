@@ -1,10 +1,7 @@
-import { icon, portrait } from './art.js'
+import { grounding, themes, transcript, markdown } from './report.js'
+import { icon, portrait, escapeHtml as esc } from './art.js'
+import { eventAction, openWithdrawal } from './withdrawal.js'
 const $ = (id) => document.getElementById(id)
-const esc = (v) =>
-  String(v ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  )
 const btn = (op, label, style = '', glyph = '', value = '') =>
   `<button type="button" data-action="${op}" data-value="${esc(value)}" class="${style}">${glyph ? icon(glyph) : ''}${esc(label)}</button>`
 const date = () =>
@@ -189,51 +186,6 @@ async function run(single = false) {
     }
   }
 }
-function source(e) {
-  return [e.basis, e.source, e.number ? 'L' + e.number : '', e.day ? 'D' + e.day : '', e.ref, e.cue]
-    .filter(Boolean)
-    .join(' · ')
-}
-function quote(e) {
-  return `<blockquote><p>${esc(e.text)}</p><small>${esc(source(e))}</small></blockquote>`
-}
-const ordinal = (n) => 'P' + String(n).padStart(2, '0')
-function themes(s) {
-  const r = s.report,
-    ins = r.summary
-  if (!r.themes.length)
-    return `<div class="blank">${r.answers ? '暂无可归纳的记忆依据。未知、假设和展示内容不会进入主题。' : '等待有依据的回答。'}</div>`
-  return `<section class="insight"><h3>${icon('memory')}${esc(ins.title)}</h3><p>${esc(ins.body)}</p>
- ${ins.lead ? `<div class="contrast">${[ins.lead.negative, ins.lead.positive].map((e, i) => `<div><b>${i ? '正向影响' : '负向影响'} · 第 ${e.round} 轮</b>${quote(e)}</div>`).join('')}</div><small>方向来自模拟影响设定，不代表已验证的情绪或偏好。</small>` : `<p>${esc(ins.check)}</p>`}</section>
- <div class="sectionTitle"><h3>共同线索与差异</h3><small>按引用依据的关键词归类 · 每个主题按角色去重</small></div>
- <div class="themes">${r.themes
-   .map(
-     (g, i) => `<details ${i === 0 ? 'open' : ''}>
- <summary><b>${esc(g.label)}</b><progress max="${s.members.length}" value="${g.rows.length}"></progress><strong>${g.rows.length} 人</strong>${icon('down')}</summary>
- <div class="group">${g.rows.map((row) => `<div class="exampleRow"><div>${btn('jump', row.name, 'bare compact', 'msg', row.position)}<small>${ordinal(row.position)} · ${row.direction}</small></div><div><small>第 ${row.items[0].round} 轮</small>${quote(row.items[0])}${row.items.length > 1 ? `<details><summary>更多依据 · ${row.items.length - 1} 条</summary>${row.items.slice(1).map(quote).join('')}</details>` : ''}</div></div>`).join('')}
- <p class="validate"><b>下一步验证</b>　${esc(g.check)}</p></div></details>`,
-   )
-   .join('')}</div>`
-}
-function transcript(s) {
-  const selected = s.members.find((m) => m.position === reportFocus) || s.members[0]
-  if (!selected) return '<p class="blank">相关角色与访谈已撤回。</p>'
-  return `<div class="members">${s.members.map((m) => btn('jump', m.name + ' · ' + m.turns.length + '/4', m === selected ? 'light compact' : 'compact', '', m.position)).join('')}</div>
- <div class="dialogues"><div class="sectionTitle"><h3>${esc(selected.name)} · ${esc(selected.attitude)}</h3><small>档案 v${selected.version} · 已尝试 ${selected.attempts}/5 次</small></div>
- ${selected.blocked ? `<p class="warning">${selected.archived ? '角色已归档，恢复后可以继续。' : '已达调用上限，保留部分结果。'}</p>` : ''}
- ${
-   selected.turns
-     .map(
-       (t) => `<article>
- <small>第 ${t.seq} 轮 · ${['经历', '动态追问', '判断', '选择'][t.seq - 1]}</small>
- ${t.stimulus ? `<p class="validate">本轮展示　${esc(t.stimulus)}</p>` : ''}
- <h3>${esc(t.question)}</h3><p>${esc(t.answer)}</p>
- <details><summary>${esc(t.kind)}　·　${t.evidence.length} 条依据　${esc(t.render)}</summary>${t.evidence.map(quote).join('')}</details></article>`,
-     )
-     .join('') || '<p class="blank">等待开始访谈</p>'
- }</div>`
-}
-
 function report() {
   const s = active,
     r = s.report,
@@ -252,7 +204,7 @@ function report() {
  <div class="intro">
  <div class="eyebrow"><i class="dot ${paused ? 'done' : 'pulse'}"></i>${state}　 /　D${s.day}　 /　${esc(s.engine)}</div>
  <h2>${esc(s.goal)}</h2>
- <div class="row line"><div class="faces">${s.members.map((m) => portrait(db.people.find((p) => p.id === m.id)?.profile.avatar || 0, 34)).join('')}<span>${s.completed} / ${n} 人完成</span></div>
+ <div class="row line"><div class="faces">${s.members.map((m) => portrait(db.people.find((p) => p.id === m.id)?.profile.avatar || 0, 34)).join('')}<span>${s.completed} / ${n} 个模拟角色完成</span></div>
  <div class="tools">${s.next ? (paused ? btn('single', '下一轮', 'compact') + btn('resume', '继续访谈', 'primary compact', 'play') : btn('pause', '本轮后暂停', 'compact')) : ''}${paused && n ? btn('export', '导出报告', 'light compact', 'save') : ''}</div></div>
  ${running ? `<div class="progress"><progress max="${n * 4}" value="${r.answers}"></progress><small>${paused ? '下一位' : '访谈中'}　${esc(running.name)} · 第 ${running.turns.length + 1} 轮</small></div>` : ''}
  </div>
@@ -264,6 +216,7 @@ function report() {
  ]
    .map(([num, title]) => `<div><strong>${num}</strong><small>${title}</small></div>`)
    .join('')}</div>
+ <p class="grounding"><b>模拟研究</b>　${grounding}</p>
  ${s.removed ? `<p class="warning">已移除 ${s.removed} 位角色的会话，统计已重新计算。</p>` : ''}
  <div class="tabs">${[
    ['themes', '研究发现'],
@@ -275,99 +228,9 @@ function report() {
        `<button data-action="tab" data-value="${k}" aria-pressed="${k === tab}">${title}</button>`,
    )
    .join('')}</div>
- <div class="result">${tab === 'themes' ? themes(s) : tab === 'talk' ? transcript(s) : `<h3>提纲与展示顺序</h3><ol>${[s.guide[0], '根据上一轮回答与证据动态追问', ...s.guide.slice(1)].map((q) => `<li>${esc(q)}</li>`).join('')}</ol><p>末轮展示　${esc(s.stimulus || '无')}</p><p>额外关键词　${esc(s.topics?.join('、') || '无')}</p><p>每人最多 5 次尝试，成功回答 4 轮即结束。无后台模型调用。</p>`}</div>
- <div class="bottom"><small>模拟研究 · 关联主题仅用于形成假设。请回到原文核对，不能推算真实比例。</small>${paused ? btn('delete', '删除项目', 'bare compact danger') : ''}</div>
+ <div class="result">${tab === 'themes' ? themes(s, btn) : tab === 'talk' ? transcript(s, reportFocus, btn) : `<h3>提纲与展示顺序</h3><ol>${[s.guide[0], '根据上一轮回答与证据动态追问', ...s.guide.slice(1)].map((q) => `<li>${esc(q)}</li>`).join('')}</ol><p>末轮展示　${esc(s.stimulus || '无')}</p><p>额外关键词　${esc(s.topics?.join('、') || '无')}</p><p>每人最多 5 次尝试，成功回答 4 轮即结束。无后台模型调用。</p>`}</div>
+ <div class="bottom"><small>模拟回答不能用作真人引语。请回到来源核对，再用真人研究验证假设。</small>${paused ? btn('delete', '删除项目', 'bare compact danger') : ''}</div>
  </section>`
-}
-function markdown(s) {
-  const clean = (t) =>
-    String(t ?? '')
-      .replace(/\s+/g, ' ')
-      .replace(/([\\`*_\[\]#<>{}()!|~])/g, '\\$1')
-  const out = [
-    '# ' + clean(s.goal),
-    '',
-    '模拟研究，不能作为真人引语或总体比例。导出包含所选材料片段，请妥善保管。',
-    `D${s.day} · ${clean(s.engine)} · ${s.completed}/${s.members.length} 人完成 · ${s.report.answers} 轮 · ${s.report.unknown} 次未知 · ${s.removed} 人已移除`,
-    '',
-    '## 研究设计',
-    '',
-    ...[s.guide[0], '依据首轮回答动态追问', ...s.guide.slice(1)].map(
-      (q, i) => i + 1 + '. ' + clean(q),
-    ),
-    '',
-    '末轮展示　' + clean(s.stimulus || '无'),
-    '额外关键词　' + clean(s.topics?.join('、') || '无'),
-    '',
-    '## 共同线索与差异',
-    '',
-    '按引用依据关键词编码。相同主题按角色去重，不计入研究假设、研究员展示和未知回答。',
-  ]
-  const ins = s.report.summary
-  if (ins) {
-    out.push('', '**' + clean(ins.title) + '**', clean(ins.body))
-    if (ins.lead)
-      for (const e of [ins.lead.negative, ins.lead.positive])
-        out.push(
-          '- ' +
-            (e.impact < 0 ? '负向' : '正向') +
-            '影响 · 第 ' +
-            e.round +
-            ' 轮　' +
-            clean(e.text) +
-            '　（' +
-            clean(source(e)) +
-            '）',
-        )
-    out.push('', '影响方向来自模拟设定，须用真人研究验证。')
-  }
-  for (const g of s.report.themes) {
-    out.push('', '### ' + g.label + ' · ' + g.rows.length + ' 人', '')
-    for (const row of g.rows)
-      for (const e of row.items)
-        out.push(
-          '- ' +
-            ordinal(row.position) +
-            ' ' +
-            clean(row.name) +
-            ' · ' +
-            row.direction +
-            ' · 第 ' +
-            e.round +
-            ' 轮　' +
-            clean(e.text) +
-            '　（' +
-            clean(source(e)) +
-            '）',
-        )
-    out.push('', '建议验证　' + g.check)
-  }
-  out.push('', '## 逐人访谈')
-  for (const m of s.members) {
-    out.push(
-      '',
-      '### ' +
-        ordinal(m.position) +
-        ' ' +
-        clean(m.name) +
-        ' · 档案 v' +
-        m.version +
-        ' · ' +
-        m.attitude,
-      '',
-    )
-    for (const t of m.turns) {
-      out.push(
-        '',
-        '**第 ' + t.seq + ' 轮**　' + clean(t.question),
-        '',
-        clean(t.answer) + '　（' + t.kind + ' ' + clean(t.render) + '）',
-        '',
-      )
-      for (const e of t.evidence) out.push('- ' + clean(source(e)) + '　' + clean(e.text))
-    }
-  }
-  return out.join('\n')
 }
 function world() {
   $('content').innerHTML = `<form class="panel" id="eventForm">
@@ -397,7 +260,8 @@ function world() {
        ) => `<article><small>${esc(e.source)}　·　${e.date}　·　${e.channel}　·　最早 D${e.added + e.delay}</small>
  <h3>${esc(e.title)}</h3><p>已接触 ${e.audience.filter((a) => a.first).length} / ${e.audience.length}　仍记得 ${e.audience.filter((a) => a.remembered).length}　·　影响 ${e.impact}</p>
  <details><summary>逐人核对</summary>${e.audience.map((a) => `<p>${esc(roleName(a.id))}　${a.first ? 'D' + a.first + ' 接触 · ' + (a.remembered ? '记得' : '已淡忘') : '等待排期或渠道匹配'}</p>`).join('')}
- ${btn('withdraw', '撤回事件', 'bare compact danger', '', e.id)}</details></article>`,
+ <div class="eventRemoval">${btn('withdraw', eventAction(e.audience), 'bare compact danger', '', e.id)}
+ <small>${e.audience.some((a) => a.first) ? '按每位角色首次接触日清除访谈' : '保留全部访谈'}</small></div></details></article>`,
      )
      .join('') || '<p class="blank">还没有发布的事件</p>'
  }</div>`
@@ -424,13 +288,13 @@ function world() {
     })
   }
 }
-function confirmRemoval(id) {
-  const event = events.find((e) => e.id === id),
-    dialog = $('confirm')
-  const label = event ? event.source : active.goal
-  dialog.innerHTML = `<form class="content"><h2>${event ? '撤回事件' : '删除项目'} · ${esc(label)}</h2>
- <p>${event ? '删除全部关联消息，重算快照，并清除已接触角色从首次收到消息之日起的访谈，包括项目回答。' : '将永久删除本项目和专属访谈，保留角色、记忆及其他项目。'}已导出的文件需另行处理。</p>
- <label>请完整输入${event ? '来源编号' : '研究主题'}确认<input required name="confirmation" autocomplete="off"></label>
+function confirmProjectDeletion() {
+  const dialog = $('confirm')
+  const label = active.goal
+  dialog.setAttribute('aria-labelledby', 'dialog-title')
+  dialog.innerHTML = `<form class="content"><h2 id="dialog-title">删除项目 · ${esc(label)}</h2>
+ <p>将永久删除本项目和专属访谈，保留角色、记忆及其他项目。已导出的文件需另行处理。</p>
+ <label>请完整输入研究主题确认<input required name="confirmation" autocomplete="off"></label>
  <div class="tools">${btn('cancel', '取消')}<button type="submit" class="danger">确认删除</button></div></form>`
   dialog.showModal()
   const form = dialog.querySelector('form')
@@ -444,9 +308,8 @@ function confirmRemoval(id) {
     }
     dialog.close()
     guard(async () => {
-      if (event) await call('', { op: 'unpublish', revision: db.revision, id, confirm: label })
-      else await study('delete', { id: active.id, confirm: active.id })
-      await route(event ? 'events' : '')
+      await study('delete', { id: active.id, confirm: active.id })
+      await route('')
     })
   }
 }
@@ -505,7 +368,17 @@ document.addEventListener('click', (e) => {
     }
     if (action === 'outline') return outline()
     if (action === 'resume' || action === 'single') return run(action === 'single')
-    if (action === 'delete' || action === 'withdraw') return confirmRemoval(value)
+    if (action === 'delete') return confirmProjectDeletion()
+    if (action === 'withdraw')
+      return openWithdrawal(
+        $('confirm'),
+        call,
+        { op: 'unpublish', revision: db.revision, id: value },
+        (preview) => guard(async () => {
+          await route('events')
+          message(preview.totals.scheduled && !preview.totals.memories ? '已取消事件排期，访谈全部保留' : '已撤回世界事件')
+        }),
+      )
     if (action === 'cancel') return $('confirm').close()
     if (action === 'jump' || action === 'tab') {
       active = await study('read', { id: active.id })

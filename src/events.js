@@ -3,7 +3,7 @@ import { safeExcerpt } from './materials.js'
 import { randomUUID } from 'node:crypto'
 
 // A reviewed event is queued, never injected into an interview or a prior day.
-export function events(db, { get, query, exec, person, memories, add, snapshot, clock }) {
+export function events(db, { get, query, exec, person, memories, add, clock }) {
   db.exec(`CREATE TABLE IF NOT EXISTS world_events(
  id TEXT PRIMARY KEY, added INTEGER NOT NULL, source TEXT UNIQUE NOT NULL, data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS event_deliveries(
@@ -60,18 +60,22 @@ export function events(db, { get, query, exec, person, memories, add, snapshot, 
     }
     return { id }
   }
+  function deliveries(id) {
+    return query(
+      `SELECT m.person,m.id,m.due,
+        (SELECT min(day) FROM persona_contacts WHERE memory=m.id) AS first
+       FROM event_deliveries d JOIN persona_memory m ON m.id=d.memory
+       WHERE d.event=? ORDER BY m.id`,
+      id,
+    )
+  }
   function list() {
     const { day } = clock()
     return query('SELECT * FROM world_events ORDER BY rowid DESC').map((row) => {
-      const group = query(
-        `SELECT p.person,p.id,c.day AS firstDay FROM event_deliveries d JOIN persona_memory p ON p.id=d.memory
-      LEFT JOIN (SELECT memory,min(day) day FROM persona_contacts GROUP BY memory) c ON c.memory=d.memory WHERE d.event=?`,
-        row.id,
-      )
-      const audience = group.map((g) => {
+      const audience = deliveries(row.id).map((g) => {
         const until = person(g.person).archived ?? day
         const memory = memories(g.person, until).find((m) => m.id === g.id)
-        return { id: g.person, first: g.firstDay, remembered: !!recall(memory, until)?.remembered }
+        return { id: g.person, first: g.first, remembered: !!recall(memory, until)?.remembered }
       })
       return {
         id: row.id,
@@ -82,27 +86,18 @@ export function events(db, { get, query, exec, person, memories, add, snapshot, 
       }
     })
   }
-  function withdraw(id, confirm) {
-    const event = get('SELECT * FROM world_events WHERE id=?', line(id, 64))
-    requireValue(event && event.source === '事件 · ' + line(confirm, 72), '请输入正确的事件编号')
-    for (const m of query(
-      'SELECT p.person,p.id,p.due FROM event_deliveries d JOIN persona_memory p ON p.id=d.memory WHERE d.event=?',
-      id,
-    )) {
-      const { first } = get('SELECT min(day) AS first FROM persona_contacts WHERE memory=?', m.id)
-      if (first != null) {
-        exec('DELETE FROM interview_sessions WHERE person=? AND day>=?', m.person, first)
-      }
-      exec('DELETE FROM persona_memory WHERE id=?', m.id)
-      for (const d of query(
-        'SELECT day FROM persona_days WHERE person=? AND day>=?',
-        m.person,
-        m.due,
-      ))
-        snapshot(m.person, d.day, { deliver: false })
+  function withdrawal(id) {
+    const event = get('SELECT source FROM world_events WHERE id=?', id)
+    requireValue(event, '世界事件不存在，请刷新后再试', 404)
+    return {
+      source: event.source.slice('事件 · '.length),
+      targets: deliveries(id).map(({ person, id, due, first }) => ({
+        person,
+        records: [{ id, due, first }],
+        fromDay: first,
+        rebuildFrom: due,
+      })),
     }
-    exec('DELETE FROM world_events WHERE id=?', id)
-    return {}
   }
-  return { list, publish, withdraw }
+  return { list, publish, withdrawal }
 }

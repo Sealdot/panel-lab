@@ -559,6 +559,9 @@ details[open] summary {
 details .buttons {
   margin-top: 9px;
 }
+.memo details .buttons {
+  flex-wrap: wrap;
+}
 .pad {
   padding: 22px;
 }
@@ -687,15 +690,84 @@ dt {
   background: #f5f7f6;
   border-radius: 10px;
 }
-.planned > small {
+.planned > small:first-child {
   color: var(--green);
   font-weight: 550;
 }
 .planned p {
   margin-top: 4px;
 }
-.planned .row {
+.planned .revokeSource {
   margin-top: 6px;
+}
+.revokeSource,
+.eventRemoval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+.revokeSource small {
+  color: #924a38;
+}
+.withdrawal h2 {
+  overflow-wrap: anywhere;
+}
+.withdrawal .content,
+.impact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+}
+.impactSummary {
+  background: var(--mint);
+  color: #235d50;
+  padding: 12px 15px;
+  border-radius: 10px;
+}
+.impactSummary.loss {
+  background: #fff1ea;
+  color: #893d2a;
+}
+.impactSummary strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+.impact h3 {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.impact ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.impact li {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.impact li > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.impact li span,
+.impact > p {
+  color: #46615c;
+}
+.impact a {
+  display: inline;
+  color: var(--green);
+  text-decoration: underline;
+  margin-inline: 3px;
+}
+.withdrawal .content [role='alert'] {
+  color: var(--red);
 }
 .historic,
 .hint {
@@ -742,13 +814,15 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 #editor > .row,
+.withdrawal > .row,
 footer {
   padding: 17px 24px;
   background: white;
   position: sticky;
   z-index: 2;
 }
-#editor > .row {
+#editor > .row,
+.withdrawal > .row {
   top: 0;
   border-bottom: 1px solid var(--line);
 }
@@ -1154,6 +1228,7 @@ legend {
     padding: 15px;
   }
   #editor > .row,
+  .withdrawal > .row,
   footer {
     padding: 12px 15px;
   }
